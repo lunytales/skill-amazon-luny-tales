@@ -1,0 +1,152 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Luny Tales P1 isolated Lambda and short-lived GitHub OIDC roles in us-east-1
+Parameters:
+  AudioBucket:
+    Type: String
+  GitHubProviderArn:
+    Type: String
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/LunyTalesSK-P1
+      RetentionInDays: 7
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesP1Runtime
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CandidateExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/audio/*.mp3'
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt Logs.Arn
+  Candidate:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: LunyTalesSK-P1
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Role: !GetAtt RuntimeRole.Arn
+      MemorySize: 128
+      Timeout: 3
+      Architectures: [x86_64]
+      Environment:
+        Variables:
+          AUDIO_BUCKET: !Ref AudioBucket
+          AUDIO_PREFIX: audio/
+          AUDIO_REGION: us-east-2
+          AUDIO_URL_TTL_SECONDS: '3600'
+          ANALYTICS_MODE: cheap
+          SKILL_STAGE: p1-candidate
+      Code:
+        ZipFile: |
+          exports.handler = async () => ({version:"1.0",response:{shouldEndSession:true}});
+      Tags:
+        - Key: Project
+          Value: LunyTales
+        - Key: Stage
+          Value: p1-lab
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesP1Deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:lunytales/skill-amazon-luny-tales:ref:refs/heads/p1/private-audio-candidate
+      Policies:
+        - PolicyName: CandidateCodeAndSingleProbe
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:UpdateFunctionCode
+                  - lambda:GetFunctionConfiguration
+                  - lambda:InvokeFunction
+                Resource: !GetAtt Candidate.Arn
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/audio/cuento-uno.mp3'
+  PublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesP1Publisher
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:lunytales/skill-amazon-luny-tales:ref:refs/heads/p1/private-audio-content
+      Policies:
+        - PolicyName: LabAudioUpload
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/audio/*.mp3'
+  OpsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesP1Ops
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:lunytales/skill-amazon-luny-tales:ref:refs/heads/p1/private-audio-ops
+      Policies:
+        - PolicyName: LabConfigurationRead
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:GetFunctionConfiguration
+                  - lambda:GetPolicy
+                Resource: !GetAtt Candidate.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:GetBucketLocation
+                  - s3:GetBucketPolicyStatus
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}'
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource: !GetAtt Logs.Arn

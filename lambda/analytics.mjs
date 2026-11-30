@@ -8,8 +8,21 @@ const CHEAP_EVENT_NAMES = new Set([
   "choice_selected",
   "story_started",
   "story_completed",
-  "story_song_playback_started"
+  "story_song_playback_started",
+  "playback_failed"
 ]);
+
+const PLAYBACK_ERROR_TYPES = new Set([
+  "MEDIA_ERROR_UNKNOWN",
+  "MEDIA_ERROR_INVALID_REQUEST",
+  "MEDIA_ERROR_SERVICE_UNAVAILABLE",
+  "MEDIA_ERROR_INTERNAL_SERVER_ERROR",
+  "MEDIA_ERROR_INTERNAL_DEVICE_ERROR",
+  "URL_SIGNING_FAILED"
+]);
+const CONTENT_ID = /^(?:cuento-(?:uno|dos|tres)|m-[1-8])$/;
+const FLOW_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const FAILURE_SOURCES = new Set(["voice", "widget"]);
 
 const toNumber = (value) => {
   if (value === null || value === undefined) return null;
@@ -82,6 +95,20 @@ const buildCheapPayload = (eventName, options = {}) => {
   const tokenData = options.tokenData ?? null;
   const stage = process.env.SKILL_STAGE ?? process.env.STAGE ?? "unknown";
 
+  if (eventName === "playback_failed") {
+    const contentId = inferContentId(tokenData);
+    const errorType = options.metadata?.errorType;
+    return cleanPayload({
+      schemaVersion: ANALYTICS_SCHEMA_VERSION,
+      eventName,
+      stage,
+      flowId: FLOW_ID.test(tokenData?.flowId ?? "") ? tokenData.flowId : null,
+      contentId: CONTENT_ID.test(contentId ?? "") ? contentId : null,
+      source: FAILURE_SOURCES.has(tokenData?.source) ? tokenData.source : null,
+      errorType: PLAYBACK_ERROR_TYPES.has(errorType) ? errorType : "UNKNOWN"
+    });
+  }
+
   if (eventName === "choice_selected") {
     return cleanPayload({
       schemaVersion: ANALYTICS_SCHEMA_VERSION,
@@ -131,7 +158,7 @@ export const emitAnalytics = (event, eventName, options = {}) => {
     const analyticsMode = getAnalyticsMode();
     if (!shouldEmitEvent(analyticsMode, eventName)) return;
 
-    if (analyticsMode !== "full") {
+    if (analyticsMode !== "full" || eventName === "playback_failed") {
       const payload = buildCheapPayload(eventName, options);
       console.log(`${ANALYTICS_PREFIX} ${JSON.stringify(payload)}`);
       return;
