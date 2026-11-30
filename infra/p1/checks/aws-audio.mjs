@@ -11,6 +11,7 @@ const bucket = process.env.LUNY_P1_BUCKET;
 const endpoint = `https://${bucket}.s3.us-east-2.amazonaws.com`;
 const work = await mkdtemp(join(tmpdir(), "lunytales-p1-"));
 let invocationMs = 0;
+const runtimeMs = [];
 const invoke = async (request) => {
   const input = join(work, "request.json");
   const output = join(work, "response.json");
@@ -18,10 +19,14 @@ const invoke = async (request) => {
   const start = performance.now();
   const result = JSON.parse(execFileSync("aws", [
     "lambda", "invoke", "--region", "us-east-1", "--function-name", "LunyTalesSK-P1",
-    "--payload", `fileb://${input}`, output, "--output", "json"
+    "--payload", `fileb://${input}`, "--log-type", "Tail", output, "--output", "json"
   ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
   invocationMs += performance.now() - start;
   assert.equal(result.FunctionError, undefined);
+  const logs = Buffer.from(result.LogResult ?? "", "base64").toString("utf8");
+  assert.doesNotMatch(logs, /X-Amz-(?:Signature|Security-Token)|must-not-be-logged/);
+  const duration = logs.match(/REPORT[\s\S]*?\bDuration:\s+([0-9.]+)\s+ms/);
+  if (duration) runtimeMs.push(Number(duration[1]));
   return JSON.parse(await readFile(output));
 };
 const ranged = async (url, range) => {
@@ -96,7 +101,7 @@ try {
 
   console.log(JSON.stringify({ anonymous: 403, signed: 200, range: 206, reconnect: 206,
     expiredNewRange: 403, voice: "ok", widgetButtons: 2, legacyToken: "ok", silence: "ok",
-    durationIncludesCliMs: Math.round(invocationMs), invokes: 8 }));
+    durationIncludesCliMs: Math.round(invocationMs), lambdaReportDurationsMs: runtimeMs, invokes: 8 }));
 } catch (error) {
   // Do not emit exception payloads, assertions containing URLs, or temporary response data.
   console.error(`Audio verification failed at ${error.stack?.split("\n")[1]?.trim().replace(/^.*aws-audio\.mjs:/, "line ") ?? "unknown step"}`);

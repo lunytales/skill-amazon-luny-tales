@@ -19,7 +19,7 @@ jobs:
       group: lunytales-p1-${{ github.ref }}
       cancel-in-progress: false
     env:
-      AWS_ACCOUNT_ID: 089534984729
+      AWS_ACCOUNT_ID: '089534984729'
       LUNY_P1_BUCKET: luny-p1-audio-lab-audiobucket-5droyjzzerw4
       AWS_PAGER: ''
     steps:
