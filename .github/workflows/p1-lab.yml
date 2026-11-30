@@ -68,7 +68,7 @@ jobs:
             zip -q -r "$RUNNER_TEMP/candidate.zip" ./*.mjs package.json package-lock.json node_modules
           )
           aws lambda update-function-code --function-name LunyTalesSK-P1 --zip-file "fileb://$RUNNER_TEMP/candidate.zip" --query '{hash:CodeSha256,runtime:Runtime}' --output json
-          aws lambda wait function-updated-v2 --function-name LunyTalesSK-P1
+          aws lambda wait function-updated --function-name LunyTalesSK-P1
           node infra/p1/checks/aws-audio.mjs
       - name: Verify access blocks, staging and sanitized log
         if: steps.identity.outputs.role == 'LunyTalesP1Ops'
