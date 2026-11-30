@@ -8,24 +8,45 @@ export const handler = async (event) => {
   const request = event?.request ?? {};
 
   const BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com";
+  const VISUAL_BASE = `${BASE}/visuals/audio`;
   const TARGET_MS = 20 * 60 * 1000;
   const DEFAULT_TRACK_MS = 3 * 60 * 1000;
+  const SHARED_BACKGROUND_IMAGE = `${VISUAL_BASE}/bg.jpg`;
+  const MUSIC_ART = `${VISUAL_BASE}/music.jpg`;
 
   const STORIES = [
-    { id: "cuento-uno", url: `${BASE}/cuento-uno.mp3`, songId: "m-1" },
-    { id: "cuento-dos", url: `${BASE}/cuento-dos.mp3`, songId: "m-2" },
-    { id: "cuento-tres", url: `${BASE}/cuento-tres.mp3`, songId: "m-3" }
+    {
+      id: "cuento-uno",
+      title: "¿Quién vive en la cueva?",
+      url: `${BASE}/cuento-uno.mp3`,
+      songId: "m-1",
+      artUrl: `${VISUAL_BASE}/s1.jpg`
+    },
+    {
+      id: "cuento-dos",
+      title: "Donde florecen los deseos",
+      url: `${BASE}/cuento-dos.mp3`,
+      songId: "m-2",
+      artUrl: `${VISUAL_BASE}/s2.jpg`
+    },
+    {
+      id: "cuento-tres",
+      title: "Lira y la lluvia de risas",
+      url: `${BASE}/cuento-tres.mp3`,
+      songId: "m-3",
+      artUrl: `${VISUAL_BASE}/s3.jpg`
+    }
   ];
 
   const MUSIC_TRACKS = [
-    { id: "m-1", url: `${BASE}/m-1.mp3`, ms: 228911 },
-    { id: "m-2", url: `${BASE}/m-2.mp3`, ms: 224470 },
-    { id: "m-3", url: `${BASE}/m-3.mp3`, ms: 233718 },
-    { id: "m-4", url: `${BASE}/m-4.mp3`, ms: 157597 },
-    { id: "m-5", url: `${BASE}/m-5.mp3`, ms: 227422 },
-    { id: "m-6", url: `${BASE}/m-6.mp3`, ms: 233613 },
-    { id: "m-7", url: `${BASE}/m-7.mp3`, ms: 233796 },
-    { id: "m-8", url: `${BASE}/m-8.mp3`, ms: 150152 }
+    { id: "m-1", title: "Música para dormir", url: `${BASE}/m-1.mp3`, ms: 228911 },
+    { id: "m-2", title: "Música para dormir", url: `${BASE}/m-2.mp3`, ms: 224470 },
+    { id: "m-3", title: "Música para dormir", url: `${BASE}/m-3.mp3`, ms: 233718 },
+    { id: "m-4", title: "Música para dormir", url: `${BASE}/m-4.mp3`, ms: 157597 },
+    { id: "m-5", title: "Música para dormir", url: `${BASE}/m-5.mp3`, ms: 227422 },
+    { id: "m-6", title: "Música para dormir", url: `${BASE}/m-6.mp3`, ms: 233613 },
+    { id: "m-7", title: "Música para dormir", url: `${BASE}/m-7.mp3`, ms: 233796 },
+    { id: "m-8", title: "Música para dormir", url: `${BASE}/m-8.mp3`, ms: 150152 }
   ];
 
   const MUSIC_BY_ID = new Map(MUSIC_TRACKS.map((t) => [t.id, t]));
@@ -63,7 +84,32 @@ export const handler = async (event) => {
     }
   });
 
-  const playAudio = (url, token, text = null) => {
+  const buildAudioMetadata = ({ title, subtitle, artUrl }) => ({
+    title,
+    subtitle,
+    art: {
+      sources: [{ url: artUrl }]
+    },
+    backgroundImage: {
+      sources: [{ url: SHARED_BACKGROUND_IMAGE }]
+    }
+  });
+
+  const getStoryMetadata = (story) =>
+    buildAudioMetadata({
+      title: story.title,
+      subtitle: "Cuento para dormir | Cuentos Luna",
+      artUrl: story.artUrl
+    });
+
+  const getMusicMetadata = (subtitle = "Cuentos Luna") =>
+    buildAudioMetadata({
+      title: "Música para dormir",
+      subtitle,
+      artUrl: MUSIC_ART
+    });
+
+  const playAudio = (url, token, text = null, metadata = null) => {
     const response = {
       directives: [
         {
@@ -74,7 +120,8 @@ export const handler = async (event) => {
               token,
               url,
               offsetInMilliseconds: 0
-            }
+            },
+            ...(metadata ? { metadata } : {})
           }
         }
       ],
@@ -91,7 +138,7 @@ export const handler = async (event) => {
     };
   };
 
-  const enqueueAudio = (url, token, expectedPreviousToken) => ({
+  const enqueueAudio = (url, token, expectedPreviousToken, metadata = null) => ({
     version: "1.0",
     response: {
       directives: [
@@ -104,7 +151,8 @@ export const handler = async (event) => {
               url,
               offsetInMilliseconds: 0,
               expectedPreviousToken
-            }
+            },
+            ...(metadata ? { metadata } : {})
           }
         }
       ],
@@ -139,12 +187,9 @@ export const handler = async (event) => {
   };
 
   const randomItem = (list, excludeId) => {
-    if (list.length === 1) return list[0];
-    let item = list[Math.floor(Math.random() * list.length)];
-    if (excludeId && item.id === excludeId) {
-      item = list[Math.floor(Math.random() * list.length)];
-    }
-    return item;
+    const eligible = excludeId ? list.filter((item) => item.id !== excludeId) : list;
+    const pool = eligible.length > 0 ? eligible : list;
+    return pool[Math.floor(Math.random() * pool.length)];
   };
 
   const getMusicDurationMs = (trackId) => MUSIC_BY_ID.get(trackId)?.ms ?? DEFAULT_TRACK_MS;
@@ -180,7 +225,7 @@ export const handler = async (event) => {
     });
 
     const token = encodeToken(tokenData);
-    return playAudio(first.url, token, silent ? null : "Perfecto. Empieza la música.");
+    return playAudio(first.url, token, silent ? null : "Perfecto. Empieza la música.", getMusicMetadata());
   };
 
   const startStory = ({ silent = false, source = "voice", triggerIntent = null } = {}) => {
@@ -209,11 +254,11 @@ export const handler = async (event) => {
     });
 
     const token = encodeToken(tokenData);
-    return playAudio(story.url, token, silent ? null : "Me encanta. Que empiece el cuento.");
+    return playAudio(story.url, token, silent ? null : "Me encanta. Que empiece el cuento.", getStoryMetadata(story));
   };
 
   const handleIntentByName = (intentName, opts = {}) => {
-    const { fromWidget = false, slotTipo = "" } = opts;
+    const { fromWidget = false, slotTipo = "", surface = null } = opts;
     const source = fromWidget ? "widget" : "voice";
 
     if (["AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.PauseIntent"].includes(intentName)) {
@@ -229,27 +274,27 @@ export const handler = async (event) => {
     }
 
     if (intentName === "PlayMusicIntent") {
-      emit("choice_selected", { source, choice: "music", status: "recognized" });
+      emit("choice_selected", { source, surface, choice: "music", status: "recognized" });
       return startMusic({ silent: fromWidget, source, triggerIntent: intentName });
     }
 
     if (intentName === "PlayStoryIntent") {
-      emit("choice_selected", { source, choice: "story", status: "recognized" });
+      emit("choice_selected", { source, surface, choice: "story", status: "recognized" });
       return startStory({ silent: fromWidget, source, triggerIntent: intentName });
     }
 
     if (intentName === "ElegirAudioIntent") {
       const tipo = normalize(slotTipo);
       if (tipo.includes("musi")) {
-        emit("choice_selected", { source, choice: "music", status: "recognized" });
+        emit("choice_selected", { source, surface, choice: "music", status: "recognized" });
         return startMusic({ silent: false, source, triggerIntent: intentName });
       }
       if (tipo.includes("cuento") || tipo.includes("relato") || tipo.includes("historia")) {
-        emit("choice_selected", { source, choice: "story", status: "recognized" });
+        emit("choice_selected", { source, surface, choice: "story", status: "recognized" });
         return startStory({ silent: false, source, triggerIntent: intentName });
       }
 
-      emit("choice_selected", { source, choice: "unknown", status: "unrecognized" });
+      emit("choice_selected", { source, surface, choice: "unknown", status: "unrecognized" });
       return speak("Lo siento, no te entendí. ¿Prefieres cuento o música?", false);
     }
 
@@ -280,7 +325,7 @@ export const handler = async (event) => {
         status: "queued"
       });
 
-      return enqueueAudio(song.url, nextToken, request.token);
+      return enqueueAudio(song.url, nextToken, request.token, getMusicMetadata("Cierre musical | Cuentos Luna"));
     }
 
     if (tokenData.mode === "music") {
@@ -314,7 +359,7 @@ export const handler = async (event) => {
         status: "queued"
       });
 
-      return enqueueAudio(next.url, nextToken, request.token);
+      return enqueueAudio(next.url, nextToken, request.token, getMusicMetadata());
     }
 
     return emptyResponse();
@@ -471,9 +516,9 @@ export const handler = async (event) => {
       emit("widget_intent_launch", {
         source: "widget",
         status: "requested",
-        metadata: { intentName: action.intentName }
+        metadata: { intentName: action.intentName, surface: action.source ?? null }
       });
-      return handleIntentByName(action.intentName, { fromWidget: true });
+      return handleIntentByName(action.intentName, { fromWidget: true, surface: action.source ?? null });
     }
     return emptyResponse();
   }

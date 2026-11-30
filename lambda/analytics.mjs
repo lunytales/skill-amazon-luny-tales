@@ -87,6 +87,8 @@ const buildCheapPayload = (eventName, options = {}) => {
       schemaVersion: ANALYTICS_SCHEMA_VERSION,
       eventName,
       stage,
+      source: options.source ?? tokenData?.source ?? null,
+      surface: options.surface ?? null,
       choice: options.choice ?? null
     });
   }
@@ -96,6 +98,7 @@ const buildCheapPayload = (eventName, options = {}) => {
       schemaVersion: ANALYTICS_SCHEMA_VERSION,
       eventName,
       stage,
+      source: options.source ?? tokenData?.source ?? null,
       flowId: tokenData?.flowId ?? options.flowId ?? null,
       storyId: tokenData?.storyId ?? options.storyId ?? null
     });

@@ -1,5 +1,7 @@
 # Plan Futuro - Catalogo Dinamico y Rotacion con Memoria
 
+> Registro histórico. El orden aprobado el 30 de noviembre de 2026 y el comportamiento objetivo están en [Decisiones de producto y hoja de ruta](docs/DECISIONES_Y_HOJA_DE_RUTA.md). La automatización del catálogo se adelanta y los umbrales de este documento se conservan como contexto.
+
 Estado: analisis y diseno. No implementado.
 
 ## 1. Contexto

@@ -1,0 +1,80 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        },
+        {
+          "slots": [
+            {
+              "name": "tipo",
+              "type": "TIPO_AUDIO"
+            }
+          ],
+          "name": "ElegirAudioIntent",
+          "samples": [
+            "{tipo}",
+            "pon {tipo}",
+            "quiero {tipo}",
+            "reproduce {tipo}",
+            "ponme {tipo}",
+            "quiero escuchar {tipo}",
+            "pon un {tipo}",
+            "pon una {tipo}"
+          ]
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "values": [
+            {
+              "name": {
+                "synonyms": [
+                  "relato",
+                  "historia",
+                  "cuento para dormir"
+                ],
+                "value": "cuento"
+              }
+            },
+            {
+              "name": {
+                "synonyms": [
+                  "musica",
+                  "canciones",
+                  "música relajante",
+                  "música para dormir"
+                ],
+                "value": "música"
+              }
+            }
+          ],
+          "name": "TIPO_AUDIO"
+        }
+      ],
+      "invocationName": "cuentos luna"
+    }
+  }
+}
