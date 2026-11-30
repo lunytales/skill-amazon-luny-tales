@@ -5,6 +5,12 @@ Parameters:
     Type: String
   GitHubProviderArn:
     Type: String
+  LabSkillId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^amzn1[.]ask[.]skill[.][0-9a-f-]+$'
+Conditions:
+  HasLabSkill: !Not [!Equals [!Ref LabSkillId, '']]
 Resources:
   Logs:
     Type: AWS::Logs::LogGroup
@@ -61,6 +67,14 @@ Resources:
           Value: LunyTales
         - Key: Stage
           Value: p1-lab
+  AlexaLabInvocation:
+    Type: AWS::Lambda::Permission
+    Condition: HasLabSkill
+    Properties:
+      FunctionName: !GetAtt Candidate.Arn
+      Action: lambda:InvokeFunction
+      Principal: alexa-appkit.amazon.com
+      EventSourceToken: !Ref LabSkillId
   DeployRole:
     Type: AWS::IAM::Role
     Properties:

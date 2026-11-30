@@ -1,0 +1,15 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Luny Tales GitHub OIDC provider, reuse the existing provider if present
+Resources:
+  GitHubOidc:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      Tags:
+        - Key: Project
+          Value: LunyTales
+Outputs:
+  ProviderArn:
+    Value: !GetAtt GitHubOidc.Arn
