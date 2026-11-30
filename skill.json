@@ -1,28 +1,191 @@
 {
   "manifest": {
-    "manifestVersion": "1.0",
     "publishingInformation": {
       "locales": {
-        "es-MX": {
-          "name": "Cuentos Luna",
-          "summary": "Cuentos y música relajante para dormir.",
-          "description": "Reproduce cuentos y música relajante con reproducción automática y cierre silencioso.",
+        "es-ES": {
+          "preview": {
+            "assets": {
+              "mobileRectangle": {
+                "images": [
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/143d/d194215ad75d48918fa0bfc9dcc889ba/APP_PREVIEW_IMAGE?versionId\u003dYJWSmHJ7Etz_CSq1lWxamLPhv.jRCkhz\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003d7d21d01ae1bc36368d5bde2421bfab76addfa814f276983f01253d40936fccf2",
+                      "type": "URI"
+                    }
+                  },
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/9801/643346c4e02a4412a402608035c36566/APP_PREVIEW_IMAGE?versionId\u003dNXcGtb97SKpslfI2G3emuSyYagNJWYl5\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003dab099a4ed1ebe2ac027616762b2829d2c52a13f3505e176b81813f1562ebbdf8",
+                      "type": "URI"
+                    }
+                  },
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/c34d/4c2fdbae060c473a8ba4358006e10401/APP_PREVIEW_IMAGE?versionId\u003dABSjd2paO4B1VG77VG_LPPVk1664dWTh\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003d7c176a19ae9ed9e4b0bb2f82f58c0691b61a55a4ece18604e5fd331952383655",
+                      "type": "URI"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "summary": "Escucha Historias narradas y música ambiental para momentos de descanso y relajación.",
           "examplePhrases": [
-            "Alexa, abre cuentos luna",
-            "cuento",
-            "música"
+            "Alexa, Abre cuentos luna",
+            "Alexa, abre cuentos luna y pon un cuento",
+            "Alexa, abre cuentos luna y pon música"
           ],
           "keywords": [
             "cuentos",
+            "historias",
+            "dormir",
+            "relajación",
             "música",
-            "dormir"
-          ]
+            "suave",
+            "cuentos",
+            "para",
+            "dormir",
+            "sonidos",
+            "relajantes",
+            "historias",
+            "narradas",
+            "descanso",
+            "noche"
+          ],
+          "name": "Cuentos Luna",
+          "description": "Luny Tales es una skill de audio que te permite escuchar Historias narradas y música ambiental de forma sencilla y natural.\n\nAl abrir la skill, puedes elegir entre escuchar un cuento o música.  \nSi eliges cuento, se reproduce uno de forma aleatoria y, al finalizar, se acompaña con música relacionada.  \nSi eliges música, se reproduce una selección musical continua durante un tiempo definido.\n\nLa experiencia está diseñada para escucharse sin interrupciones y finalizar de forma automática, sin requerir interacción adicional.\n\nSolo di: “Alexa, abre cuentos luna” para comenzar.",
+          "smallIconUri": "file://assets/images/es-ES_smallIconUri.png",
+          "updatesDescription": "Lanzamiento inicial de la skill.",
+          "largeIconUri": "file://assets/images/es-ES_largeIconUri.png"
+        },
+        "es-US": {
+          "preview": {
+            "assets": {
+              "mobileRectangle": {
+                "images": [
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/143d/d194215ad75d48918fa0bfc9dcc889ba/APP_PREVIEW_IMAGE?versionId\u003dYJWSmHJ7Etz_CSq1lWxamLPhv.jRCkhz\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003d7d21d01ae1bc36368d5bde2421bfab76addfa814f276983f01253d40936fccf2",
+                      "type": "URI"
+                    }
+                  },
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/9801/643346c4e02a4412a402608035c36566/APP_PREVIEW_IMAGE?versionId\u003dNXcGtb97SKpslfI2G3emuSyYagNJWYl5\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003dab099a4ed1ebe2ac027616762b2829d2c52a13f3505e176b81813f1562ebbdf8",
+                      "type": "URI"
+                    }
+                  },
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/c34d/4c2fdbae060c473a8ba4358006e10401/APP_PREVIEW_IMAGE?versionId\u003dABSjd2paO4B1VG77VG_LPPVk1664dWTh\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003d7c176a19ae9ed9e4b0bb2f82f58c0691b61a55a4ece18604e5fd331952383655",
+                      "type": "URI"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "summary": "Escucha Historias narradas y música ambiental para momentos de descanso y relajación.",
+          "examplePhrases": [
+            "Alexa, Abre cuentos luna",
+            "Alexa, abre cuentos luna y pon un cuento",
+            "Alexa, abre cuentos luna y pon música"
+          ],
+          "keywords": [
+            "cuentos",
+            "historias",
+            "dormir",
+            "relajación",
+            "música",
+            "suave",
+            "cuentos",
+            "para",
+            "dormir",
+            "sonidos",
+            "relajantes",
+            "historias",
+            "narradas",
+            "descanso",
+            "noche"
+          ],
+          "name": "Cuentos Luna",
+          "description": "Luny Tales es una skill de audio que te permite escuchar Historias narradas y música ambiental de forma sencilla y natural.\n\nAl abrir la skill, puedes elegir entre escuchar un cuento o música.  \nSi eliges cuento, se reproduce uno de forma aleatoria y, al finalizar, se acompaña con música relacionada.  \nSi eliges música, se reproduce una selección musical continua durante un tiempo definido.\n\nLa experiencia está diseñada para escucharse sin interrupciones y finalizar de forma automática, sin requerir interacción adicional.\n\nSolo di: “Alexa, abre cuentos luna” para comenzar.",
+          "smallIconUri": "file://assets/images/es-US_smallIconUri.png",
+          "updatesDescription": "Lanzamiento inicial de la skill.",
+          "largeIconUri": "file://assets/images/es-US_largeIconUri.png"
+        },
+        "es-MX": {
+          "preview": {
+            "assets": {
+              "mobileRectangle": {
+                "images": [
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/143d/d194215ad75d48918fa0bfc9dcc889ba/APP_PREVIEW_IMAGE?versionId\u003dYJWSmHJ7Etz_CSq1lWxamLPhv.jRCkhz\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003d7d21d01ae1bc36368d5bde2421bfab76addfa814f276983f01253d40936fccf2",
+                      "type": "URI"
+                    }
+                  },
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/9801/643346c4e02a4412a402608035c36566/APP_PREVIEW_IMAGE?versionId\u003dNXcGtb97SKpslfI2G3emuSyYagNJWYl5\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003dab099a4ed1ebe2ac027616762b2829d2c52a13f3505e176b81813f1562ebbdf8",
+                      "type": "URI"
+                    }
+                  },
+                  {
+                    "source": {
+                      "location": "https://s3.amazonaws.com/CAPS-SSE/echo_developer/c34d/4c2fdbae060c473a8ba4358006e10401/APP_PREVIEW_IMAGE?versionId\u003dABSjd2paO4B1VG77VG_LPPVk1664dWTh\u0026X-Amz-Algorithm\u003dAWS4-HMAC-SHA256\u0026X-Amz-Date\u003d20261130T165917Z\u0026X-Amz-SignedHeaders\u003dhost\u0026X-Amz-Expires\u003d7200\u0026X-Amz-Credential\u003dAKIAWBV6LQ4QOLNJMNM5%2F20261130%2Fus-east-1%2Fs3%2Faws4_request\u0026X-Amz-Signature\u003d7c176a19ae9ed9e4b0bb2f82f58c0691b61a55a4ece18604e5fd331952383655",
+                      "type": "URI"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "summary": "Escucha Historias narradas y música ambiental para momentos de descanso y relajación.",
+          "examplePhrases": [
+            "Alexa, Abre cuentos luna",
+            "Alexa, abre cuentos luna y pon un cuento",
+            "Alexa, abre cuentos luna y pon música"
+          ],
+          "keywords": [
+            "cuentos",
+            "historias",
+            "dormir",
+            "relajación",
+            "música",
+            "suave",
+            "cuentos",
+            "para",
+            "dormir",
+            "sonidos",
+            "relajantes",
+            "historias",
+            "narradas",
+            "descanso",
+            "noche"
+          ],
+          "name": "Cuentos Luna",
+          "description": "Luny Tales es una skill de audio que te permite escuchar Historias narradas y música ambiental de forma sencilla y natural.\n\nAl abrir la skill, puedes elegir entre escuchar un cuento o música.  \nSi eliges cuento, se reproduce uno de forma aleatoria y, al finalizar, se acompaña con música relacionada.  \nSi eliges música, se reproduce una selección musical continua durante un tiempo definido.\n\nLa experiencia está diseñada para escucharse sin interrupciones y finalizar de forma automática, sin requerir interacción adicional.\n\nSolo di: “Alexa, abre cuentos luna” para comenzar.",
+          "smallIconUri": "file://assets/images/es-MX_smallIconUri.png",
+          "updatesDescription": "Lanzamiento inicial de la skill.",
+          "largeIconUri": "file://assets/images/es-MX_largeIconUri.png"
         }
       },
+      "automaticDistribution": {
+        "isActive": false
+      },
       "isAvailableWorldwide": true,
-      "testingInstructions": "Prueba por voz: Alexa, abre cuentos luna. Luego di cuento o música.",
-      "category": "MUSIC_AND_AUDIO",
-      "distributionMode": "PUBLIC"
+      "testingInstructions": "{\"ask_dist_username\":\"\",\"ask_dist_password\":\"\",\"ask_dist_testing_instructions\":\"Invocation: “Alexa, abre cuentos luna”\\nLa skill pregunta: “¿cuento o música?”\\nPrueba 1 (cuento): di “cuento” → reproduce 1 de 3 cuentos aleatorio; al terminar reproduce su canción asociada y se cierra en silencio.\\nPrueba 2 (música): di “música” → reproduce 1 de 8 canciones aleatoria durante 20 minutos y se cierra en silencio.\\nControles: “Alexa, para” / “Alexa, detente” detienen la reproducción.\\nNo requiere cuenta, login, permisos, app externa ni hardware especial.\\nAudio streaming por HTTPS desde Amazon S3.\"}",
+      "category": "STORIES",
+      "distributionMode": "PUBLIC",
+      "automaticClonedLocale": {
+        "locales": [
+          {
+            "source": "es-MX"
+          }
+        ]
+      },
+      "distributionCountries": []
     },
     "apis": {
       "custom": {
@@ -34,47 +197,146 @@
             "type": "AUDIO_PLAYER"
           },
           {
+            "supportedViewports": [
+              {
+                "minHeight": 540,
+                "mode": "TV",
+                "shape": "RECTANGLE",
+                "maxHeight": 540,
+                "minWidth": 960,
+                "maxWidth": 960
+              },
+              {
+                "minHeight": 100,
+                "mode": "HUB",
+                "shape": "ROUND",
+                "maxHeight": 599,
+                "minWidth": 100,
+                "maxWidth": 599
+              },
+              {
+                "minHeight": 600,
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "maxHeight": 959,
+                "minWidth": 960,
+                "maxWidth": 1279
+              },
+              {
+                "minHeight": 600,
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "maxHeight": 1279,
+                "minWidth": 1280,
+                "maxWidth": 1920
+              },
+              {
+                "minHeight": 100,
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "maxHeight": 599,
+                "minWidth": 960,
+                "maxWidth": 1279
+              },
+              {
+                "minHeight": 960,
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "maxHeight": 1279,
+                "minWidth": 1920,
+                "maxWidth": 2560
+              },
+              {
+                "minHeight": 1920,
+                "mode": "HUB",
+                "shape": "RECTANGLE",
+                "maxHeight": 2560,
+                "minWidth": 960,
+                "maxWidth": 1279
+              },
+              {
+                "minHeight": 320,
+                "mode": "MOBILE",
+                "shape": "RECTANGLE",
+                "maxHeight": 1920,
+                "minWidth": 600,
+                "maxWidth": 959
+              },
+              {
+                "minHeight": 320,
+                "mode": "MOBILE",
+                "shape": "RECTANGLE",
+                "maxHeight": 1920,
+                "minWidth": 960,
+                "maxWidth": 1279
+              },
+              {
+                "minHeight": 320,
+                "mode": "MOBILE",
+                "shape": "RECTANGLE",
+                "maxHeight": 1920,
+                "minWidth": 1280,
+                "maxWidth": 1920
+              }
+            ],
+            "type": "ALEXA_PRESENTATION_APL"
+          },
+          {
+            "packages": [
+              {
+                "id": "CuentosLunaWidget"
+              }
+            ],
+            "type": "ALEXA_DATASTORE_PACKAGEMANAGER"
+          },
+          {
             "type": "ALEXA_DATA_STORE"
           },
           {
-            "type": "ALEXA_DATASTORE_PACKAGEMANAGER",
-            "packages": [
+            "autoInitializedExtensions": [
               {
-                "id": "MusicWidget"
-              },
-              {
-                "id": "StoryWidget"
+                "settings": {
+                  "wakeWordResponse": "doNotMoveOnWakeWord"
+                },
+                "uri": "alexaext:smartmotion:10"
               }
-            ]
-          },
-          {
-            "type": "ALEXA_EXTENSION",
+            ],
             "requestedExtensions": [
               {
                 "uri": "alexaext:datastore:10"
               }
             ],
-            "autoInitializedExtensions": []
+            "type": "ALEXA_EXTENSION"
           }
         ],
-        "regions": {
-          "NA": {
-            "endpoint": {
-              "uri": "arn:aws:lambda:us-east-1:089534984729:function:LunyTalesSK"
-            }
-          }
-        }
+        "locales": {}
       }
     },
-    "permissions": [],
+    "manifestVersion": "1.0",
     "privacyAndCompliance": {
       "allowsPurchases": false,
-      "usesPersonalInfo": false,
-      "isChildDirected": false,
-      "isExportCompliant": true,
+      "locales": {
+        "es-ES": {
+          "termsOfUseUrl": "https://lunytales.com/terms",
+          "privacyPolicyUrl": "https://lunytales.com/privacy"
+        },
+        "es-US": {
+          "termsOfUseUrl": "https://lunytales.com/terms",
+          "privacyPolicyUrl": "https://lunytales.com/privacy"
+        },
+        "es-MX": {
+          "termsOfUseUrl": "https://lunytales.com/terms",
+          "privacyPolicyUrl": "https://lunytales.com/privacy"
+        }
+      },
       "containsAds": false,
-      "isAvailableWorldwide": true,
-      "distributionCountries": []
+      "isExportCompliant": true,
+      "isChildDirected": false,
+      "shoppingKit": {
+        "isShoppingActionsEnabled": false,
+        "isAmazonAssociatesOnAlexaEnabled": false
+      },
+      "usesPersonalInfo": false
     }
   }
 }

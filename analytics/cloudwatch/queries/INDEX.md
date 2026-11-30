@@ -17,9 +17,13 @@
   - uso: auditoría puntual
   - salida: `Cuentos iniciados`, `Cuentos terminados`, `% de finalizacion`, `% que continuo a la musica`
 
+- `q05_voz_vs_widget.sql`
+  - uso: auditoría puntual de elecciones iniciadas por voz vs pantalla/widget
+  - salida: `Fuente`, `Superficie`, `Opcion`, `Elecciones`
+
 ## Regla operativa
 - Dashboard principal: solo `q01` y `q02`
-- Apoyo puntual: `q03` y `q04`
+- Apoyo puntual: `q03`, `q04` y `q05`
 - No agregar más queries al dashboard principal en esta fase
 
 ## Queries legacy
