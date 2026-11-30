@@ -4,6 +4,7 @@ Decisiones aprobadas el 30 de noviembre de 2026. El comportamiento consolidado e
 
 ## Comportamiento objetivo
 
+- **Invocación permanente.** El nombre `cuentos luna` es inmutable. Las pruebas y despliegues deben preservar el reconocimiento de voz y la estabilidad de Live.
 - **Cuento.** Elegir un cuento aleatorio del catálogo activo. Después, elegir y reproducir una sola canción aleatoria del catálogo musical activo. La elección musical es independiente del cuento. Terminar en silencio.
 - **Música.** Barajar la playlist activa y reproducirla completa, con cada pista una sola vez por sesión y sin límite de aproximadamente 20 minutos. Terminar en silencio.
 - **Cierre permanente.** La terminación normal es silenciosa. Conservar el acceso por voz, el widget y la presentación visual en dispositivos compatibles.
@@ -36,3 +37,9 @@ El diseño conserva Lambda de Alexa en `us-east-1` y S3 en `us-east-2`. Una even
 Diseñar con mínimo privilegio, costos bajos e infraestructura como código proporcional. Mantener separadas las responsabilidades de publicación, selección y reproducción. La arquitectura podrá admitir nuevas reglas de selección cuando exista necesidad de producto.
 
 El [plan de catálogo y rotación](../PLAN_FUTURO_CATALOGO_DINAMICO_Y_ROTACION.md) se conserva como registro histórico. La automatización se prioriza con el tamaño actual del catálogo.
+
+## Limpieza de pruebas y recuperación
+
+- Toda prueba debe tener un procedimiento de limpieza que identifique los recursos que crea o modifica, la evidencia que debe conservarse y cómo revertir la prueba si falla.
+- Revisar skills e invitaciones beta, funciones Lambda, buckets y objetos, roles IAM y políticas, stacks, workflows y archivos temporales. Antes de eliminar un recurso, verificar que producción, Development y los mecanismos de recuperación carecen de dependencias sobre él. Conservar la infraestructura en uso, los respaldos y las evidencias relevantes.
+- Completar y verificar las pruebas en Development de Cuentos Luna antes de retirar la skill independiente `Cuentos Luna P1 Prueba`. Retirar entonces sus recursos exclusivos confirmados, documentar los cambios, y volver a comprobar los endpoints y permisos que se conservan. [Laboratorio P1](LABORATORIO_P1.md)

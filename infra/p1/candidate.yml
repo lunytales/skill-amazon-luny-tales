@@ -9,8 +9,13 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^$|^amzn1[.]ask[.]skill[.][0-9a-f-]+$'
+  OriginalDevelopmentSkillId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^amzn1[.]ask[.]skill[.][0-9a-f-]+$'
 Conditions:
   HasLabSkill: !Not [!Equals [!Ref LabSkillId, '']]
+  HasOriginalDevelopmentSkill: !Not [!Equals [!Ref OriginalDevelopmentSkillId, '']]
 Resources:
   Logs:
     Type: AWS::Logs::LogGroup
@@ -75,6 +80,14 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: alexa-appkit.amazon.com
       EventSourceToken: !Ref LabSkillId
+  AlexaOriginalDevelopmentInvocation:
+    Type: AWS::Lambda::Permission
+    Condition: HasOriginalDevelopmentSkill
+    Properties:
+      FunctionName: !GetAtt Candidate.Arn
+      Action: lambda:InvokeFunction
+      Principal: alexa-appkit.amazon.com
+      EventSourceToken: !Ref OriginalDevelopmentSkillId
   DeployRole:
     Type: AWS::IAM::Role
     Properties:
