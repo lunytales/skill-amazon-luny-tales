@@ -40,6 +40,8 @@ Una solicitud sintética enviada por SMAPI al Development de la skill original g
 
 SMAPI registra `ACCEPTED` para la cuenta personal en la beta original. Su respuesta combina `RUNNING` con una fecha de vencimiento anterior a la prueba. El 30 de noviembre de 2026, Joel confirmó que el cuento sonó en su Echo personal. A las 12:19:25, hora de Honduras, CloudWatch registró `choice_selected` y `story_started` del flujo `fe55fcfc` en P1. El grupo de la Lambda publicada quedó sin eventos de analytics durante esa ventana. El acceso efectivo quedó comprobado con el dispositivo y la discrepancia permanece en los metadatos que devuelve Amazon. La pérdida de Wi-Fi interrumpió la prueba física antes de confirmar el encadenamiento y el cierre.
 
+El 1 de diciembre de 2026 Joel aprobó esta configuración de Development. La validación física restante de audio sigue pendiente por falta temporal de Wi-Fi. El Echo Show de segunda generación disponible no permite completar la prueba física de los widgets. Se conserva `original-development-smapi-evidence.json` en `.work/p1-original-development` del respaldo privado. Cubre las directivas y los eventos de ambos botones. La instalación, el aspecto y el uso del widget en un dispositivo compatible siguen pendientes.
+
 1. En un Echo de la cuenta personal, decir «Alexa, abre cuentos luna» y luego «cuento». Consultar `/aws/lambda/LunyTalesSK-P1` y `/aws/lambda/LunyTalesSK` en Virginia para la ventana de esa prueba. Correlacionar la selección por voz y `story_started` por hora y flujo. El modo `cheap` omite la identidad de la cuenta. Comprobar que suenan el cuento y la canción, seguidos de silencio.
 2. Repetir con «música». Comprobar que arranca la siguiente pista. Probar una interrupción de red breve y verificar los controles de pausa y parada frente al comportamiento vigente. S3 acepta rangos nuevos mientras la firma siga vigente. Una reconexión que requiera un rango después del vencimiento exige otra URL. La candidata conserva el manejo de pausa y parada de P0.
 3. En un Echo Show compatible, comprobar las portadas durante la reproducción. La prueba de los botones requiere que el widget de Development esté disponible en el dispositivo de prueba. [Pruebas de widgets en dispositivo](https://developer.amazon.com/en-US/docs/alexa/alexa-presentation-language/test-widget.html)
@@ -54,7 +56,7 @@ La recuperación exacta del código del laboratorio usa `p1-candidate-ff6d0e3.zi
 
 ### Limpieza tras la validación de Development
 
-Completar las pruebas físicas de reproducción antes de retirar la skill independiente. La limpieza sigue los [criterios permanentes](DECISIONES_Y_HOJA_DE_RUTA.md#limpieza-de-pruebas-y-recuperación).
+Completar las pruebas físicas de reproducción antes de retirar la skill independiente. El trabajo de P2 puede continuar en Development con la evidencia automatizada preservada. La limpieza sigue los [criterios permanentes](DECISIONES_Y_HOJA_DE_RUTA.md#limpieza-de-pruebas-y-recuperación).
 
 | Recurso | Dependencia y acción |
 | --- | --- |
