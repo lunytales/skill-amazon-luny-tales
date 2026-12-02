@@ -1,5 +1,6 @@
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { publicationType } from "./catalog-schema.mjs";
 
 const MAX_TTL_SECONDS = 3600;
 const CREDENTIAL_EXPIRY_MARGIN_SECONDS = 5;
@@ -20,8 +21,15 @@ export const createS3AudioUrlProvider = ({
     throw new Error("Invalid audio prefix");
   }
 
-  return async (audioKey) => {
-    if (!AUDIO_KEY.test(audioKey)) throw new Error("Invalid audio object key");
+  return async (asset) => {
+    const legacy = typeof asset === "string";
+    if (legacy ? !AUDIO_KEY.test(asset) : !publicationType(asset?.key)
+      || typeof asset.versionId !== "string" || !asset.versionId || asset.versionId === "null") {
+      throw new Error("Invalid audio object key or version");
+    }
+    const object = legacy
+      ? { Key: `${prefix}${asset}` }
+      : { Key: asset.key, VersionId: asset.versionId, ResponseContentType: "audio/mpeg" };
 
     const credentials = await client.config.credentials();
     const signingDate = now();
@@ -34,7 +42,7 @@ export const createS3AudioUrlProvider = ({
     // Resolve a single credential snapshot for the TTL calculation and the signature.
     const signingClient = new S3Client({ region, credentials });
     try {
-      const command = new GetObjectCommand({ Bucket: bucket, Key: `${prefix}${audioKey}` });
+      const command = new GetObjectCommand({ Bucket: bucket, ...object });
       return await getSignedUrl(signingClient, command, { expiresIn, signingDate });
     } finally {
       signingClient.destroy();

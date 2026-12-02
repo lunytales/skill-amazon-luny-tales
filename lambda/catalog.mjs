@@ -1,46 +1,63 @@
-const BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com";
-const VISUAL_BASE = `${BASE}/visuals/audio`;
-export const TARGET_MS = 20 * 60 * 1000;
-const DEFAULT_TRACK_MS = 3 * 60 * 1000;
-export const SHARED_BACKGROUND_IMAGE = `${VISUAL_BASE}/bg.jpg`;
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { POINTER_KEY, REVISION_PREFIX, REVISION_ID, verifyManifest, verifyPointer } from "./catalog-schema.mjs";
+
+const VISUAL_BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com/visuals/audio";
 export const MUSIC_ART = `${VISUAL_BASE}/music.jpg`;
+export const SHARED_BACKGROUND_IMAGE = `${VISUAL_BASE}/bg.jpg`;
 
-export const STORIES = [
-  {
-    id: "cuento-uno",
-    title: "¿Quién vive en la cueva?",
-    audioKey: "cuento-uno.mp3",
-    songId: "m-1",
-    artUrl: `${VISUAL_BASE}/s1.jpg`
-  },
-  {
-    id: "cuento-dos",
-    title: "Donde florecen los deseos",
-    audioKey: "cuento-dos.mp3",
-    songId: "m-2",
-    artUrl: `${VISUAL_BASE}/s2.jpg`
-  },
-  {
-    id: "cuento-tres",
-    title: "Lira y la lluvia de risas",
-    audioKey: "cuento-tres.mp3",
-    songId: "m-3",
-    artUrl: `${VISUAL_BASE}/s3.jpg`
+export function catalogView(manifest) {
+  const stories = [];
+  const music = [];
+  const byId = new Map();
+  for (const entry of manifest.entradas) {
+    if (!entry.activo) continue;
+    const { titulo, versionId, portadaKey, duracionMs, sha256 } = entry.activo;
+    const asset = {
+      id: entry.id, kind: entry.tipo, key: entry.key, versionId, sha256,
+      title: titulo, durationMs: duracionMs,
+      artUrl: portadaKey ? `${VISUAL_BASE}/${portadaKey}` : entry.tipo === "cuento" ? SHARED_BACKGROUND_IMAGE : MUSIC_ART
+    };
+    byId.set(asset.id, asset);
+    for (const former of entry.idsAnteriores ?? []) byId.set(former, asset);
+    (entry.tipo === "cuento" ? stories : music).push(asset);
   }
-];
+  return { revision: manifest.revision, stories, music, byId };
+}
 
-export const MUSIC_TRACKS = [
-  { id: "m-1", title: "Música para dormir", audioKey: "m-1.mp3", ms: 228911 },
-  { id: "m-2", title: "Música para dormir", audioKey: "m-2.mp3", ms: 224470 },
-  { id: "m-3", title: "Música para dormir", audioKey: "m-3.mp3", ms: 233718 },
-  { id: "m-4", title: "Música para dormir", audioKey: "m-4.mp3", ms: 157597 },
-  { id: "m-5", title: "Música para dormir", audioKey: "m-5.mp3", ms: 227422 },
-  { id: "m-6", title: "Música para dormir", audioKey: "m-6.mp3", ms: 233613 },
-  { id: "m-7", title: "Música para dormir", audioKey: "m-7.mp3", ms: 233796 },
-  { id: "m-8", title: "Música para dormir", audioKey: "m-8.mp3", ms: 150152 }
-];
+export function createCatalogReader({
+  bucket = process.env.AUDIO_BUCKET,
+  region = process.env.AUDIO_REGION ?? "us-east-2",
+  client = new S3Client({ region })
+} = {}) {
+  const cache = new Map();
+  let current;
+  let etag;
 
-export const MUSIC_BY_ID = new Map(MUSIC_TRACKS.map((t) => [t.id, t]));
-export const STORY_BY_ID = new Map(STORIES.map((s) => [s.id, s]));
+  async function fromRevision(revision) {
+    if (!REVISION_ID.test(revision ?? "")) throw new Error("INVALID_CATALOG_REVISION");
+    if (cache.has(revision)) return cache.get(revision);
+    const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${REVISION_PREFIX}${revision}.json` }));
+    const manifest = verifyManifest(JSON.parse(await result.Body.transformToString()), revision);
+    const view = catalogView(manifest);
+    cache.set(revision, view);
+    if (cache.size > 8) cache.delete(cache.keys().next().value);
+    return view;
+  }
 
-export const getMusicDurationMs = (trackId) => MUSIC_BY_ID.get(trackId)?.ms ?? DEFAULT_TRACK_MS;
+  return async (revision) => {
+    if (!bucket) throw new Error("MISSING_CATALOG_BUCKET");
+    if (revision) return fromRevision(revision);
+    try {
+      const result = await client.send(new GetObjectCommand({
+        Bucket: bucket, Key: POINTER_KEY, ...(etag && { IfNoneMatch: etag })
+      }));
+      const pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
+      current = await fromRevision(pointer.revision);
+      etag = result.ETag;
+      return current;
+    } catch (error) {
+      if (current) return current;
+      throw error;
+    }
+  };
+}

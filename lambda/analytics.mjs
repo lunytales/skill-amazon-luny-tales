@@ -1,3 +1,4 @@
+import { CONTENT_ID, REVISION_ID } from "./catalog-schema.mjs";
 import { createHash, randomUUID } from "node:crypto";
 
 const ANALYTICS_PREFIX = "ANALYTICS_EVENT";
@@ -9,6 +10,9 @@ const CHEAP_EVENT_NAMES = new Set([
   "story_started",
   "story_completed",
   "story_song_playback_started",
+  "music_track_playback_started",
+  "music_flow_completed",
+  "catalog_unavailable",
   "playback_failed"
 ]);
 
@@ -20,7 +24,6 @@ const PLAYBACK_ERROR_TYPES = new Set([
   "MEDIA_ERROR_INTERNAL_DEVICE_ERROR",
   "URL_SIGNING_FAILED"
 ]);
-const CONTENT_ID = /^(?:cuento-(?:uno|dos|tres)|m-[1-8])$/;
 const FLOW_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const FAILURE_SOURCES = new Set(["voice", "widget"]);
 
@@ -95,15 +98,19 @@ const buildCheapPayload = (eventName, options = {}) => {
   const tokenData = options.tokenData ?? null;
   const stage = process.env.SKILL_STAGE ?? process.env.STAGE ?? "unknown";
 
+  const revision = REVISION_ID.test(tokenData?.rev ?? "") ? tokenData.rev : undefined;
+  const id = inferContentId(tokenData);
+  const content = CONTENT_ID.test(id ?? "") ? id : null;
+
   if (eventName === "playback_failed") {
-    const contentId = inferContentId(tokenData);
     const errorType = options.metadata?.errorType;
     return cleanPayload({
       schemaVersion: ANALYTICS_SCHEMA_VERSION,
       eventName,
       stage,
       flowId: FLOW_ID.test(tokenData?.flowId ?? "") ? tokenData.flowId : null,
-      contentId: CONTENT_ID.test(contentId ?? "") ? contentId : null,
+      contentId: content,
+      revision,
       source: FAILURE_SOURCES.has(tokenData?.source) ? tokenData.source : null,
       errorType: PLAYBACK_ERROR_TYPES.has(errorType) ? errorType : "UNKNOWN"
     });
@@ -127,16 +134,19 @@ const buildCheapPayload = (eventName, options = {}) => {
       stage,
       source: options.source ?? tokenData?.source ?? null,
       flowId: tokenData?.flowId ?? options.flowId ?? null,
-      storyId: tokenData?.storyId ?? options.storyId ?? null
+      storyId: content,
+      revision
     });
   }
 
-  if (eventName === "story_song_playback_started") {
+  if (["story_song_playback_started", "music_track_playback_started", "music_flow_completed"].includes(eventName)) {
     return cleanPayload({
       schemaVersion: ANALYTICS_SCHEMA_VERSION,
       eventName,
       stage,
-      flowId: tokenData?.flowId ?? options.flowId ?? null
+      flowId: tokenData?.flowId ?? options.flowId ?? null,
+      contentId: content,
+      revision
     });
   }
 
@@ -184,6 +194,7 @@ export const emitAnalytics = (event, eventName, options = {}) => {
       source: inferSource(event, tokenData, options.source),
 
       flowId: tokenData?.flowId ?? options.flowId ?? null,
+      catalogRevision: tokenData?.rev ?? null,
       playbackId: tokenData?.playbackId ?? options.playbackId ?? null,
       parentPlaybackId: tokenData?.parentPlaybackId ?? options.parentPlaybackId ?? null,
       mode: tokenData?.mode ?? options.mode ?? null,
@@ -191,7 +202,8 @@ export const emitAnalytics = (event, eventName, options = {}) => {
 
       contentType: inferContentType(tokenData, options.contentType),
       contentId: inferContentId(tokenData, options.contentId),
-      storyId: tokenData?.storyId ?? options.storyId ?? null,
+      storyId: content,
+      revision,
       trackId: tokenData?.trackId ?? options.trackId ?? null,
       step: tokenData?.step ?? options.step ?? null,
       trackIndex: toNumber(options.trackIndex ?? tokenData?.trackIndex),

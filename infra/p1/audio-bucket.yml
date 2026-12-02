@@ -1,9 +1,33 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Luny Tales P1 private audio laboratory in us-east-2
+Parameters:
+  CatalogQueueArn:
+    Type: String
+    Default: ''
+Conditions:
+  HasCatalogQueue: !Not [!Equals [!Ref CatalogQueueArn, '']]
 Resources:
   AudioBucket:
     Type: AWS::S3::Bucket
     Properties:
+      VersioningConfiguration: !If
+        - HasCatalogQueue
+        - {Status: Enabled}
+        - !Ref AWS::NoValue
+      NotificationConfiguration: !If
+        - HasCatalogQueue
+        - QueueConfigurations:
+            - Event: 's3:ObjectCreated:*'
+              Queue: !Ref CatalogQueueArn
+              Filter:
+                S3Key:
+                  Rules: [{Name: prefix, Value: 'publicacion/'}]
+            - Event: 's3:ObjectRemoved:*'
+              Queue: !Ref CatalogQueueArn
+              Filter:
+                S3Key:
+                  Rules: [{Name: prefix, Value: 'publicacion/'}]
+        - !Ref AWS::NoValue
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:

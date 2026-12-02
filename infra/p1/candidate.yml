@@ -40,7 +40,15 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: s3:GetObject
-                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/audio/*.mp3'
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/audio/*.mp3'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/actual.json'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/revisiones/*.json'
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/cuentos/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/musica/*'
               - Effect: Allow
                 Action:
                   - logs:CreateLogStream

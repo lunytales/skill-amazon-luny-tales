@@ -31,3 +31,11 @@ test("rejects path traversal and credentials outside the expiry margin", async (
   const short = await provider(undefined, 8)("m-1.mp3");
   assert.equal(new URL(short).searchParams.get("X-Amz-Expires"), "8");
 });
+
+test("signs the validated version of a UTF-8 key", async () => {
+  const key = "publicacion/cuentos/Navidad en la cabaña.mp3";
+  const url = new URL(await provider(undefined)({ key, versionId: "a-test-version" }));
+  assert.equal(decodeURIComponent(url.pathname), `/${key}`);
+  assert.equal(url.searchParams.get("versionId"), "a-test-version");
+  assert.equal(url.searchParams.get("response-content-type"), "audio/mpeg");
+});

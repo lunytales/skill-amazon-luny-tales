@@ -64,3 +64,11 @@ export const emptyResponse = () => ({
     shouldEndSession: true
   }
 });
+
+export const audioMetadata = (asset, background, step) => ({
+  title: asset.title,
+  subtitle: step === "cuento" ? "Cuento para dormir | Cuentos Luna"
+    : step === "cancion" ? "Cierre musical | Cuentos Luna" : "Cuentos Luna",
+  art: { sources: [{ url: asset.artUrl }] },
+  backgroundImage: { sources: [{ url: background }] }
+});

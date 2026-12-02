@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Luny Tales P2 isolated catalog indexer and GitHub roles in Ohio
+Parameters:
+  AudioBucket:
+    Type: String
+    AllowedPattern: '^luny-p1-audio-lab-[a-z0-9-]+$'
+  GitHubProviderArn:
+    Type: String
+  MaximumAudioBytes:
+    Type: Number
+    Default: 134217728
+    MinValue: 1
+    MaxValue: 268435456
+Resources:
+  CatalogFailures:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  CatalogEvents:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 540
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt CatalogFailures.Arn
+        maxReceiveCount: 6
+  BucketNotifications:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref CatalogEvents]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: s3.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt CatalogEvents.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}'
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+  IndexerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/LunyTalesP2Indexer
+      RetentionInDays: 7
+  IndexerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReconcileDevelopmentCatalog
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}'
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}'
+                Condition:
+                  StringLike:
+                    s3:prefix: 'publicacion/*'
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/*'
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/actual.json'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/revisiones/*.json'
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource: !GetAtt CatalogEvents.Arn
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt IndexerLogs.Arn
+  Indexer:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: LunyTalesP2Indexer
+      Runtime: nodejs22.x
+      Handler: indexer/index.handler
+      Role: !GetAtt IndexerRole.Arn
+      MemorySize: 512
+      Timeout: 90
+      Environment:
+        Variables:
+          AUDIO_BUCKET: !Ref AudioBucket
+          MAX_AUDIO_BYTES: !Sub '${MaximumAudioBytes}'
+      Code:
+        ZipFile: |
+          exports.handler = async () => { throw new Error("P2 package not installed"); };
+      Tags:
+        - Key: Project
+          Value: LunyTales
+        - Key: Stage
+          Value: development
+  IndexerSubscription:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt CatalogEvents.Arn
+      FunctionName: !Ref Indexer
+      BatchSize: 5
+      ScalingConfig:
+        MaximumConcurrency: 2
+      FunctionResponseTypes: [ReportBatchItemFailures]
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesP2Deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:lunytales/skill-amazon-luny-tales:ref:refs/heads/p2/catalog-development
+      Policies:
+        - PolicyName: UpdateDevelopmentCode
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:GetFunctionConfiguration
+                  - lambda:UpdateFunctionCode
+                Resource:
+                  - !GetAtt Indexer.Arn
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-1:${AWS::AccountId}:function:LunyTalesSK-P1'
+  LabPublicationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesP2Publication
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:lunytales/skill-amazon-luny-tales:ref:refs/heads/p2/catalog-development
+      Policies:
+        - PolicyName: PublishAndVerifyInDevelopment
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/audio/*.mp3'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/actual.json'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/revisiones/*.json'
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObjectVersion
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/cuentos/*'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/musica/*'
+              - Effect: Allow
+                Action: s3:DeleteObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/cuentos/p2-verificacion-*.mp3'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}'
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - 'publicacion/cuentos/*'
+                      - 'publicacion/musica/*'
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt CatalogEvents.Arn
+Outputs:
+  CatalogQueueArn:
+    Value: !GetAtt CatalogEvents.Arn
+  CatalogQueueUrl:
+    Value: !Ref CatalogEvents
