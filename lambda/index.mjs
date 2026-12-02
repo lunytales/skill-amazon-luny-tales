@@ -3,6 +3,7 @@ import { createFlowId, createPlaybackId, emitAnalytics } from "./analytics.mjs";
 import { createCatalogReader, SHARED_BACKGROUND_IMAGE } from "./catalog.mjs";
 import { playAudio, enqueueAudio, emptyResponse, stopAudio, audioMetadata } from "./audio-player.mjs";
 import { createSeed, randomItem, seedFromToken, sessionTracks, shuffledTracks } from "./selection.mjs";
+import { legacyNextTrack, legacyRemainingAfter } from "./legacy-playback.mjs";
 import { decodeToken, encodeToken } from "./playback-session.mjs";
 import { createS3AudioUrlProvider } from "./audio-access.mjs";
 
@@ -10,7 +11,9 @@ let s3AudioUrl;
 const getS3AudioUrl = (asset) => (s3AudioUrl ??= createS3AudioUrlProvider())(asset);
 const readCatalog = createCatalogReader();
 
-export const createHandler = ({ getAudioUrl = getS3AudioUrl, getCatalog = readCatalog } = {}) => async (event) => {
+export const createHandler = ({
+  getAudioUrl = getS3AudioUrl, getCatalog = readCatalog, legacyRevision = process.env.LEGACY_CATALOG_REVISION
+} = {}) => async (event) => {
   const request = event?.request ?? {};
 
   const normalize = (s) =>
@@ -150,6 +153,22 @@ export const createHandler = ({ getAudioUrl = getS3AudioUrl, getCatalog = readCa
     let tokenData = decodeToken(request.token);
     if (!tokenData || tokenData.step === "cancion") return emptyResponse();
 
+    if (legacyRevision && tokenData.v === undefined) {
+      const next = legacyNextTrack(tokenData);
+      if (!next) return emptyResponse();
+      const view = await useCatalog(legacyRevision);
+      const asset = view?.byId.get(next.trackId);
+      if (asset?.kind !== "musica") return emptyResponse();
+      const state = {
+        ...tokenData, ...next, playbackId: seedFromToken(request.token), parentPlaybackId: tokenData.playbackId
+      };
+      const url = await resolveAudioUrl(asset, state);
+      if (!url) return emptyResponse();
+      const name = tokenData.mode === "story" ? "story_song_enqueued" : "music_track_enqueued";
+      emit(name, { tokenData: state, status: "queued" });
+      return enqueueAudio(url, encodeToken(state), request.token, metadata(asset, state.step));
+    }
+
     const view = await useCatalog(tokenData.rev);
     if (!view) return emptyResponse();
     if (tokenData.v !== 2) {
@@ -235,6 +254,8 @@ export const createHandler = ({ getAudioUrl = getS3AudioUrl, getCatalog = readCa
         if (view && tokenData.trackIndex === view.music.length) {
           emit("music_flow_completed", { tokenData, status: "completed" });
         }
+      } else if (legacyRevision && legacyRemainingAfter(tokenData) <= 0) {
+        emit("music_flow_completed", { tokenData, status: "completed" });
       }
     }
 
