@@ -52,7 +52,8 @@ async function seedP1() {
     if (previous?.has(key)) continue;
     const found = await s3("list-objects-v2", ["--prefix", key, "--max-items", "2"]);
     if (found.Contents?.some(({ Key }) => Key === key)) continue;
-    await s3("copy-object", ["--key", key, "--copy-source", `${bucket}/audio/${entry.legacyId}.mp3`]);
+    const copy = await s3("copy-object", ["--key", key, "--copy-source", `${bucket}/audio/${entry.legacyId}.mp3`]);
+    if (!copy.VersionId || copy.VersionId === "null") throw new Error("SEED_VERSIONING_REQUIRED");
   }
   const entries = await waitCatalog((catalog) => Object.keys(seed).every((key) => catalog.has(key)), "SEED");
   assert.ok(Object.keys(seed).every((key) => entries.get(key).activo || entries.get(key).observado.estado === "retirado"));
@@ -82,7 +83,7 @@ async function clean() {
 try {
   const baseline = await seedP1();
   const files = await Promise.all(Array.from({ length: 21 }, (_, index) => tone(index)));
-  const keys = Array.from({ length: 20 }, (_, index) => `${batchPrefix}${index}.mp3`);
+  const keys = Array.from({ length: 20 }, (_, index) => `${batchPrefix}${index === 0 ? "Navidad en la cabaña" : index}.mp3`);
   const start = Date.now();
   for (const key of keys) planned.add(key);
   const uploaded = await Promise.allSettled(keys.map((key, index) => put(key, files[index])));
