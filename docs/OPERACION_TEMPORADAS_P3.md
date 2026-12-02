@@ -53,3 +53,20 @@ Tras activar y verificar P3, fijar `CATALOG_SCHEMA_MIN=2` en el lector de Develo
 Un puntero existente pero con un manifiesto inaccesible permite recuperar solo otra revisión con la misma generación de reglas y clasificaciones. Si no se puede leer el puntero actual, se suspenden las nuevas selecciones de cuento. La música puede usar el catálogo recuperado y los tokens en curso siguen resolviendo sus revisiones por ID. Finalizar en silencio es parte del contrato de reproducción.
 
 Las pruebas con reloj controlado están en `lambda/test/editorial.test.mjs`. Cubren medianoche de Honduras, cambio de año, superposiciones, fechas variables, traslado, recuperación y continuidad del token. Para verificar contenido concreto, usar `infra/p2/probe-audio.mjs` con el bucket de Development y el ID o la clave. El reloj de prueba se inyecta en el código de prueba y queda fuera del contrato de voz.
+
+## Evidencias de Development
+
+Validación del 2 de diciembre de 2026:
+
+| Comprobación | Resultado |
+| --- | --- |
+| Referencia de código y despliegue | `9f7ae99`. [Ejecución OIDC de GitHub Actions](https://github.com/lunytales/skill-amazon-luny-tales/actions/runs/46981800490). |
+| Revisiones del corte | P2 `1861e823-89fb-4cbf-9912-412c082475ff`. P3 tras el traslado `1b9aa9b9-ad47-42c6-9bb6-c5a2b2eae82f`. P3 tras la limpieza `46d01bd7-bbc7-44a2-8dee-44be9bb49051`. |
+| Catálogo final | Tres cuentos generales, un cuento de Navidad y ocho canciones. Se conservaron los 12 IDs, alias y SHA-256. Las ocho versiones musicales permanecieron iguales. Los cuatro orígenes históricos siguen disponibles por versión. |
+| Calendario y una sola carga | El mismo MP3 y su versión permanecieron en el catálogo al registrar su temporada sin desplegar. Una edición inválida conservó el calendario previo. Con la revisión real y reloj controlado, el conjunto bajó de cuatro a tres cuentos al cerrar Navidad. |
+| Notificaciones y recuperación | Se reprocesaron 12 notificaciones duplicadas o tardías de origen y destino sin alterar el catálogo. Las pruebas de recuperación en frío y en caliente rechazaron reglas de elegibilidad anteriores. |
+| Alexa y analytics | SMAPI ejecutó «abre cuentos luna» y «cuento» en Development. La versión numerada del lector continuó un token P2, procesó un evento del widget, encoló una sola canción tras el cuento y recorrió ocho pistas musicales distintas con final silencioso. CloudWatch registró el ID de cuento conservado en Development y cero eventos con la revisión P3 en Live. |
+| Audio y limpieza | El audio devuelto por Alexa respondió `206` por rango con firma y `403` sin ella. Se restauró el calendario aprobado, quedaron cero versiones del MP3 de prueba y se retiraron las dos versiones temporales del calendario. Se conservaron los manifiestos históricos para sesiones y recuperación. La cola de fallos quedó vacía. |
+| Recuperación y reproducibilidad | `LunyTalesSK-P1:3` y `LunyTalesP2Indexer:1` conservan P3. Un clon limpio pasó 23 pruebas y reprodujo los mismos bytes de cada archivo de los ZIP desplegados (3.440 y 3.834 archivos). El ensayo de continuidad invocó directamente el lector numerado con sesiones P2 y P3. |
+
+El calendario aprobado después de la limpieza es la versión S3 `DazHGzKeJy05JiyZ5lTQnQwHRNP6UcNB`. Live conservó su endpoint, hash de código y revisión de catálogo P2 `14b95526-1274-4b2b-b689-7b05d4e0a2df`. El widget se validó mediante su evento en Lambda.
