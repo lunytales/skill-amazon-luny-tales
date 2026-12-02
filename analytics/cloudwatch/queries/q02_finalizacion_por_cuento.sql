@@ -14,8 +14,6 @@ fields @timestamp, @message
     sum(inicio) as `Se inicio`,
     sum(finalizado) as `Se termino`,
     round((sum(finalizado) * 100.0) / sum(inicio), 2) as `% que llego al final`
-  by if(cuentoId="cuento-uno", "¿Quién vive en la cueva?",
-      if(cuentoId="cuento-dos", "Donde florecen los deseos",
-        if(cuentoId="cuento-tres", "Lira y la lluvia de risas", cuentoId))) as cuento
+  by cuentoId
 | sort `% que llego al final` desc
-| display cuento as `Cuento`, `Se inicio`, `Se termino`, `% que llego al final`
+| display cuentoId, `Se inicio`, `Se termino`, `% que llego al final`

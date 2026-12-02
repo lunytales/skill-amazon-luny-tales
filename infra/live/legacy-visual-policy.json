@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadVisualAssets",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::luma-tales-audio/visuals/audio/*.jpg",
+        "arn:aws:s3:::luma-tales-audio/visuals/audio/*.png",
+        "arn:aws:s3:::luma-tales-audio/widgets/*.jpg",
+        "arn:aws:s3:::luma-tales-audio/widgets/*.png"
+      ]
+    }
+  ]
+}

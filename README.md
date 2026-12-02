@@ -4,10 +4,10 @@ Skill de Alexa «cuentos luna» para escuchar cuentos y música. Live usa el cat
 
 - [Documentación técnica](DOCUMENTACION.md)
 - [Corte de P2 a Live y reversión](docs/CORTE_P2_LIVE.md)
-- [Recuperación de producción](docs/RECUPERACION_P0.md)
+- [Publicación en Live y Development](docs/OPERACION_CATALOGO_P2.md)
+- [Recuperación técnica y respaldos](docs/RECUPERACION.md)
 - [Decisiones de producto y hoja de ruta](docs/DECISIONES_Y_HOJA_DE_RUTA.md)
 - [Operación de CloudWatch](analytics/cloudwatch/README.md)
-- [Plan histórico de catálogo y rotación](PLAN_FUTURO_CATALOGO_DINAMICO_Y_ROTACION.md)
 
 ## Fuentes
 
