@@ -72,3 +72,11 @@ Validación del 2 de diciembre de 2026:
 | Recuperación y reproducibilidad | `LunyTalesSK-P1:3` y `LunyTalesP2Indexer:1` conservan P3. Un clon limpio pasó 23 pruebas y reprodujo los mismos bytes de cada archivo de los ZIP desplegados (3.440 y 3.834 archivos). El ensayo de continuidad invocó directamente el lector numerado con sesiones P2 y P3. |
 
 El calendario aprobado después de la limpieza es la versión S3 `DazHGzKeJy05JiyZ5lTQnQwHRNP6UcNB`. Live conservó su endpoint, hash de código y revisión de catálogo P2 `14b95526-1274-4b2b-b689-7b05d4e0a2df`. El widget se validó mediante su evento en Lambda.
+
+### Validación de la selección ponderada
+
+El código ponderado se desplegó desde `a52a941` solo en Development. Pasaron las cinco pruebas focalizadas de pesos, límites de sorteo y recuperación. [Ejecución del despliegue](https://github.com/lunytales/skill-amazon-luny-tales/actions/runs/46985557406)
+
+Con el manifiesto real `6d8b7528-ea44-4c3e-af43-aa87b4011f9f` y reloj controlado, 9.000 sorteos deterministas dieron 6.000 a los generales y 3.000 al cuento de Navidad. Al cerrar la temporada, los 9.000 correspondieron a generales. Una edición del calendario cambió el peso de 1,5 a 3, un peso de 0 fue rechazado y el valor final de 1,5 quedó en la versión S3 `kiH9hTTfiqwqOPqY3hSkuuZlLvFQQDwS`. Los despliegues conservaron sus revisiones durante las ediciones. Se retiraron las versiones de prueba del calendario.
+
+Las referencias de recuperación que conservan la ponderación son `LunyTalesSK-P1:4` y `LunyTalesP2Indexer:2`. El catálogo de Live sigue bajo P2.

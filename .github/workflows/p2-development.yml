@@ -48,7 +48,7 @@ jobs:
         run: |
           npm ci --prefix lambda --ignore-scripts
           npm ci --prefix lambda/indexer --ignore-scripts
-          npm test --prefix lambda -- test/story-weights.test.mjs
+          npm test --prefix lambda
           (
             cd lambda
             zip -q -r "$RUNNER_TEMP/indexer.zip" calendar.mjs catalog-schema.mjs indexer/*.mjs indexer/seed.json indexer/node_modules
