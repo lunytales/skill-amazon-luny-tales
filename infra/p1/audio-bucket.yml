@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Luny Tales P1 private audio laboratory in us-east-2
+Parameters:
+  CatalogQueueArn:
+    Type: String
+    Default: ''
+Conditions:
+  HasCatalogQueue: !Not [!Equals [!Ref CatalogQueueArn, '']]
+Resources:
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration: !If
+        - HasCatalogQueue
+        - {Status: Enabled}
+        - !Ref AWS::NoValue
+      LifecycleConfiguration: !If
+        - HasCatalogQueue
+        - Rules:
+            - Id: AbortIncompletePublicationUploads
+              Status: Enabled
+              Prefix: publicacion/
+              AbortIncompleteMultipartUpload:
+                DaysAfterInitiation: 7
+        - !Ref AWS::NoValue
+      NotificationConfiguration: !If
+        - HasCatalogQueue
+        - QueueConfigurations:
+            - Event: 's3:ObjectCreated:*'
+              Queue: !Ref CatalogQueueArn
+              Filter:
+                S3Key:
+                  Rules: [{Name: prefix, Value: 'publicacion/'}]
+            - Event: 's3:ObjectRemoved:*'
+              Queue: !Ref CatalogQueueArn
+              Filter:
+                S3Key:
+                  Rules: [{Name: prefix, Value: 'publicacion/'}]
+        - !Ref AWS::NoValue
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Project
+          Value: LunyTales
+        - Key: Stage
+          Value: p1-lab
+  TlsOnly:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AudioBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt AudioBucket.Arn
+              - !Sub '${AudioBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+Outputs:
+  AudioBucket:
+    Value: !Ref AudioBucket

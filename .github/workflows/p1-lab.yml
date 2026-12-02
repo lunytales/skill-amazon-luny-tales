@@ -1,0 +1,80 @@
+name: P1 isolated audio laboratory
+on:
+  push:
+    branches:
+      - p1/private-audio-content
+      - p1/private-audio-candidate
+      - p1/private-audio-ops
+permissions:
+  contents: read
+jobs:
+  lab:
+    if: github.repository == 'lunytales/skill-amazon-luny-tales' && github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: lunytales-p1-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      AWS_ACCOUNT_ID: '089534984729'
+      LUNY_P1_BUCKET: luny-p1-audio-lab-audiobucket-5droyjzzerw4
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+      - name: Validate OIDC claims and select the permitted role
+        id: identity
+        shell: bash
+        run: |
+          node infra/p1/checks/claims.mjs
+          case "$GITHUB_REF" in
+            refs/heads/p1/private-audio-content) role=LunyTalesP1Publisher ;;
+            refs/heads/p1/private-audio-candidate) role=LunyTalesP1Deploy ;;
+            refs/heads/p1/private-audio-ops) role=LunyTalesP1Ops ;;
+            *) exit 1 ;;
+          esac
+          echo "role=$role" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/${{ steps.identity.outputs.role }}
+          role-session-name: lunytales-p1-${{ github.run_id }}
+          aws-region: us-east-1
+          allowed-account-ids: ${{ env.AWS_ACCOUNT_ID }}
+          role-duration-seconds: '900'
+      - name: Verify the actual STS identity
+        shell: bash
+        env:
+          EXPECTED_ROLE: ${{ steps.identity.outputs.role }}
+        run: |
+          actual="$(aws sts get-caller-identity --query Arn --output text)"
+          [[ "$actual" == "arn:aws:sts::${AWS_ACCOUNT_ID}:assumed-role/${EXPECTED_ROLE}/"* ]]
+          echo "STS verified role $EXPECTED_ROLE"
+      - name: Publish copies only to the private laboratory
+        if: steps.identity.outputs.role == 'LunyTalesP1Publisher'
+        run: python3 infra/p1/checks/publish-audio.py
+      - name: Package, deploy and test only the candidate
+        if: steps.identity.outputs.role == 'LunyTalesP1Deploy'
+        shell: bash
+        run: |
+          npm ci --prefix lambda --ignore-scripts
+          npm test --prefix lambda
+          (
+            cd lambda
+            zip -q -r "$RUNNER_TEMP/candidate.zip" ./*.mjs package.json package-lock.json node_modules
+          )
+          aws lambda update-function-code --function-name LunyTalesSK-P1 --zip-file "fileb://$RUNNER_TEMP/candidate.zip" --query '{hash:CodeSha256,runtime:Runtime}' --output json
+          aws lambda wait function-updated --function-name LunyTalesSK-P1
+          node infra/p1/checks/aws-audio.mjs
+      - name: Verify access blocks, staging and sanitized log
+        if: steps.identity.outputs.role == 'LunyTalesP1Ops'
+        shell: bash
+        run: |
+          aws s3api get-public-access-block --region us-east-2 --bucket "$LUNY_P1_BUCKET" --output json | jq -e '.PublicAccessBlockConfiguration | [.[]] | all'
+          aws s3api get-bucket-policy-status --region us-east-2 --bucket "$LUNY_P1_BUCKET" --output json | jq -e '.PolicyStatus.IsPublic == false'
+          aws lambda get-function-configuration --function-name LunyTalesSK-P1 --query '{runtime:Runtime,stage:Environment.Variables.SKILL_STAGE,handler:Handler}' --output json | jq -e '.stage == "p1-candidate"'
+          aws logs filter-log-events --log-group-name /aws/lambda/LunyTalesSK-P1 --filter-pattern '"playback_failed"' --output json             | jq -e '[.events[].message] | any(contains("MEDIA_ERROR_INVALID_REQUEST")) and all(contains("X-Amz-Signature") | not)'

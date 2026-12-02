@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Luny Tales dedicated IAM console operator and scoped inspection role
+Resources:
+  Operator:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: lunytales-ops
+  OperatorPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Local MFA sign-in and consent for exact Luny Tales roles
+      Users: [!Ref Operator]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OwnPasswordAndMfa
+            Effect: Allow
+            Action: [iam:ChangePassword, iam:EnableMFADevice, iam:GetMFADevice, iam:GetUser, iam:ListMFADevices]
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:user/lunytales-ops'
+          - Sid: AccountMfaAndPasswordMetadata
+            Effect: Allow
+            Action: [iam:GetAccountPasswordPolicy, iam:ListVirtualMFADevices]
+            Resource: '*'
+          - Sid: OwnVirtualMfa
+            Effect: Allow
+            Action: iam:CreateVirtualMFADevice
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:mfa/lunytales-ops'
+          - Sid: AuthorizeLocalLoginWithMfa
+            Effect: Allow
+            Action: signin:AuthorizeOAuth2Access
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:signin:us-east-1:${AWS::AccountId}:oauth2/public-client/localhost'
+              - !Sub 'arn:${AWS::Partition}:signin:us-east-1:${AWS::AccountId}:service-principal/aws-mcp.amazonaws.com'
+            Condition:
+              Bool:
+                aws:MultiFactorAuthPresent: 'true'
+          - Sid: ExchangeOnlyLocalInteractiveTokens
+            Effect: Allow
+            Action: signin:CreateOAuth2Token
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:signin:us-east-1:${AWS::AccountId}:oauth2/public-client/localhost'
+              - !Sub 'arn:${AWS::Partition}:signin:us-east-1:${AWS::AccountId}:service-principal/aws-mcp.amazonaws.com'
+            Condition:
+              StringEquals:
+                signin:OAuthGrantType: [authorization_code, refresh_token]
+          - Sid: ScopedRolesWithMfa
+            Effect: Allow
+            Action: sts:AssumeRole
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LunyTalesInspect'
+              - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LunyTalesLiveRelease'
+              - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LunyTalesLivePublisher'
+            Condition:
+              Bool:
+                aws:MultiFactorAuthPresent: 'true'
+          - Sid: DenyOtherRoles
+            Effect: Deny
+            Action: sts:AssumeRole
+            NotResource:
+              - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LunyTalesInspect'
+              - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LunyTalesLiveRelease'
+              - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LunyTalesLivePublisher'
+          - Sid: DenyRoleAssumptionWithoutMfa
+            Effect: Deny
+            Action: sts:AssumeRole
+            Resource: '*'
+            Condition:
+              BoolIfExists:
+                aws:MultiFactorAuthPresent: 'false'
+          - Sid: DenyKeysAndIdentityChanges
+            Effect: Deny
+            Action:
+              - iam:CreateAccessKey
+              - iam:CreateServiceSpecificCredential
+              - iam:PassRole
+              - iam:Attach*Policy
+              - iam:Put*Policy
+              - iam:CreatePolicyVersion
+              - iam:SetDefaultPolicyVersion
+              - iam:UpdateAssumeRolePolicy
+            Resource: '*'
+  Inspector:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesInspect
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !GetAtt Operator.Arn}
+            Action: sts:AssumeRole
+            Condition:
+              Bool:
+                aws:MultiFactorAuthPresent: 'true'
+      Policies:
+        - PolicyName: ReadNamedLunyTalesResources
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [lambda:GetFunctionConfiguration, lambda:GetPolicy]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-1:${AWS::AccountId}:function:LunyTalesSK'
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-1:${AWS::AccountId}:function:LunyTalesSK-P1'
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-2:${AWS::AccountId}:function:LunyTalesLiveIndexer'
+              - Effect: Allow
+                Action: [logs:FilterLogEvents, logs:DescribeLogStreams]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:us-east-1:${AWS::AccountId}:log-group:/aws/lambda/LunyTalesSK:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:us-east-1:${AWS::AccountId}:log-group:/aws/lambda/LunyTalesSK-P1:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:us-east-2:${AWS::AccountId}:log-group:/aws/lambda/LunyTalesLiveIndexer:*'
+              - Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:GetBucketPolicy
+                  - s3:GetBucketPolicyStatus
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:GetBucketTagging
+                  - s3:GetBucketVersioning
+                Resource:
+                  - 'arn:aws:s3:::luma-tales-audio'
+                  - !Sub 'arn:${AWS::Partition}:s3:::luny-tales-live-catalog-${AWS::AccountId}'
+Outputs:
+  OperatorArn:
+    Value: !GetAtt Operator.Arn
+  InspectorArn:
+    Value: !GetAtt Inspector.Arn

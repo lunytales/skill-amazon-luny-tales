@@ -1,0 +1,57 @@
+{
+  "publicacion/cuentos/cuento-uno.mp3": {
+    "legacyId": "cuento-uno",
+    "title": "¿Quién vive en la cueva?",
+    "art": "s1.jpg"
+  },
+  "publicacion/cuentos/cuento-dos.mp3": {
+    "legacyId": "cuento-dos",
+    "title": "Donde florecen los deseos",
+    "art": "s2.jpg"
+  },
+  "publicacion/cuentos/cuento-tres.mp3": {
+    "legacyId": "cuento-tres",
+    "title": "Lira y la lluvia de risas",
+    "art": "s3.jpg"
+  },
+  "publicacion/musica/m-1.mp3": {
+    "legacyId": "m-1",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-2.mp3": {
+    "legacyId": "m-2",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-3.mp3": {
+    "legacyId": "m-3",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-4.mp3": {
+    "legacyId": "m-4",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-5.mp3": {
+    "legacyId": "m-5",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-6.mp3": {
+    "legacyId": "m-6",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-7.mp3": {
+    "legacyId": "m-7",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  },
+  "publicacion/musica/m-8.mp3": {
+    "legacyId": "m-8",
+    "title": "Música para dormir",
+    "art": "music.jpg"
+  }
+}

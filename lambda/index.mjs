@@ -1,56 +1,20 @@
 import { createFlowId, createPlaybackId, emitAnalytics } from "./analytics.mjs";
 
-export const handler = async (event) => {
-  const rawEventLoggingEnabled = (process.env.RAW_EVENT_LOG_ENABLED ?? "false").toLowerCase() === "true";
-  if (rawEventLoggingEnabled) {
-    console.log(JSON.stringify(event));
-  }
+import { createCatalogReader, SHARED_BACKGROUND_IMAGE } from "./catalog.mjs";
+import { playAudio, enqueueAudio, emptyResponse, stopAudio, audioMetadata } from "./audio-player.mjs";
+import { createSeed, randomItem, seedFromToken, sessionTracks, shuffledTracks } from "./selection.mjs";
+import { legacyNextTrack, legacyRemainingAfter } from "./legacy-playback.mjs";
+import { decodeToken, encodeToken } from "./playback-session.mjs";
+import { createS3AudioUrlProvider } from "./audio-access.mjs";
+
+let s3AudioUrl;
+const getS3AudioUrl = (asset) => (s3AudioUrl ??= createS3AudioUrlProvider())(asset);
+const readCatalog = createCatalogReader();
+
+export const createHandler = ({
+  getAudioUrl = getS3AudioUrl, getCatalog = readCatalog, legacyRevision = process.env.LEGACY_CATALOG_REVISION
+} = {}) => async (event) => {
   const request = event?.request ?? {};
-
-  const BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com";
-  const VISUAL_BASE = `${BASE}/visuals/audio`;
-  const TARGET_MS = 20 * 60 * 1000;
-  const DEFAULT_TRACK_MS = 3 * 60 * 1000;
-  const SHARED_BACKGROUND_IMAGE = `${VISUAL_BASE}/bg.jpg`;
-  const MUSIC_ART = `${VISUAL_BASE}/music.jpg`;
-
-  const STORIES = [
-    {
-      id: "cuento-uno",
-      title: "¿Quién vive en la cueva?",
-      url: `${BASE}/cuento-uno.mp3`,
-      songId: "m-1",
-      artUrl: `${VISUAL_BASE}/s1.jpg`
-    },
-    {
-      id: "cuento-dos",
-      title: "Donde florecen los deseos",
-      url: `${BASE}/cuento-dos.mp3`,
-      songId: "m-2",
-      artUrl: `${VISUAL_BASE}/s2.jpg`
-    },
-    {
-      id: "cuento-tres",
-      title: "Lira y la lluvia de risas",
-      url: `${BASE}/cuento-tres.mp3`,
-      songId: "m-3",
-      artUrl: `${VISUAL_BASE}/s3.jpg`
-    }
-  ];
-
-  const MUSIC_TRACKS = [
-    { id: "m-1", title: "Música para dormir", url: `${BASE}/m-1.mp3`, ms: 228911 },
-    { id: "m-2", title: "Música para dormir", url: `${BASE}/m-2.mp3`, ms: 224470 },
-    { id: "m-3", title: "Música para dormir", url: `${BASE}/m-3.mp3`, ms: 233718 },
-    { id: "m-4", title: "Música para dormir", url: `${BASE}/m-4.mp3`, ms: 157597 },
-    { id: "m-5", title: "Música para dormir", url: `${BASE}/m-5.mp3`, ms: 227422 },
-    { id: "m-6", title: "Música para dormir", url: `${BASE}/m-6.mp3`, ms: 233613 },
-    { id: "m-7", title: "Música para dormir", url: `${BASE}/m-7.mp3`, ms: 233796 },
-    { id: "m-8", title: "Música para dormir", url: `${BASE}/m-8.mp3`, ms: 150152 }
-  ];
-
-  const MUSIC_BY_ID = new Map(MUSIC_TRACKS.map((t) => [t.id, t]));
-  const STORY_BY_ID = new Map(STORIES.map((s) => [s.id, s]));
 
   const normalize = (s) =>
     (s || "")
@@ -84,177 +48,61 @@ export const handler = async (event) => {
     }
   });
 
-  const buildAudioMetadata = ({ title, subtitle, artUrl }) => ({
-    title,
-    subtitle,
-    art: {
-      sources: [{ url: artUrl }]
-    },
-    backgroundImage: {
-      sources: [{ url: SHARED_BACKGROUND_IMAGE }]
-    }
-  });
+  const metadata = (asset, step) => audioMetadata(asset, SHARED_BACKGROUND_IMAGE, step);
 
-  const getStoryMetadata = (story) =>
-    buildAudioMetadata({
-      title: story.title,
-      subtitle: "Cuento para dormir | Cuentos Luna",
-      artUrl: story.artUrl
-    });
-
-  const getMusicMetadata = (subtitle = "Cuentos Luna") =>
-    buildAudioMetadata({
-      title: "Música para dormir",
-      subtitle,
-      artUrl: MUSIC_ART
-    });
-
-  const playAudio = (url, token, text = null, metadata = null) => {
-    const response = {
-      directives: [
-        {
-          type: "AudioPlayer.Play",
-          playBehavior: "REPLACE_ALL",
-          audioItem: {
-            stream: {
-              token,
-              url,
-              offsetInMilliseconds: 0
-            },
-            ...(metadata ? { metadata } : {})
-          }
-        }
-      ],
-      shouldEndSession: true
-    };
-
-    if (text) {
-      response.outputSpeech = { type: "SSML", ssml: `<speak>${text}</speak>` };
-    }
-
-    return {
-      version: "1.0",
-      response
-    };
-  };
-
-  const enqueueAudio = (url, token, expectedPreviousToken, metadata = null) => ({
-    version: "1.0",
-    response: {
-      directives: [
-        {
-          type: "AudioPlayer.Play",
-          playBehavior: "ENQUEUE",
-          audioItem: {
-            stream: {
-              token,
-              url,
-              offsetInMilliseconds: 0,
-              expectedPreviousToken
-            },
-            ...(metadata ? { metadata } : {})
-          }
-        }
-      ],
-      shouldEndSession: true
-    }
-  });
-
-  const stopAudio = (text = "Hecho.") => ({
-    version: "1.0",
-    response: {
-      outputSpeech: { type: "SSML", ssml: `<speak>${text}</speak>` },
-      directives: [{ type: "AudioPlayer.Stop" }],
-      shouldEndSession: true
-    }
-  });
-
-  const emptyResponse = () => ({
-    version: "1.0",
-    response: {
-      shouldEndSession: true
-    }
-  });
-
-  const encodeToken = (obj) => Buffer.from(JSON.stringify(obj)).toString("base64url");
-  const decodeToken = (token) => {
-    try {
-      if (!token) return null;
-      return JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
-    } catch {
-      return null;
-    }
-  };
-
-  const randomItem = (list, excludeId) => {
-    const eligible = excludeId ? list.filter((item) => item.id !== excludeId) : list;
-    const pool = eligible.length > 0 ? eligible : list;
-    return pool[Math.floor(Math.random() * pool.length)];
-  };
-
-  const getMusicDurationMs = (trackId) => MUSIC_BY_ID.get(trackId)?.ms ?? DEFAULT_TRACK_MS;
   const getContextTokenData = () => decodeToken(event?.context?.AudioPlayer?.token);
 
   const emit = (eventName, options = {}) => {
     emitAnalytics(event, eventName, options);
   };
 
-  const startMusic = ({ silent = false, source = "voice", triggerIntent = null } = {}) => {
-    const first = randomItem(MUSIC_TRACKS);
-    const tokenData = {
-      mode: "music",
-      sequenceType: "music_only",
-      source,
-      flowId: createFlowId(),
-      playbackId: createPlaybackId(),
-      trackId: first.id,
-      trackIndex: 1,
-      remainingMs: TARGET_MS
-    };
-
-    emit("music_flow_started", {
-      tokenData,
-      status: "started",
-      metadata: { triggerIntent }
-    });
-
-    emit("music_started", {
-      tokenData,
-      status: "directive_sent",
-      metadata: { triggerIntent }
-    });
-
-    const token = encodeToken(tokenData);
-    return playAudio(first.url, token, silent ? null : "Perfecto. Empieza la música.", getMusicMetadata());
+  const resolveAudioUrl = async (asset, tokenData) => {
+    try {
+      return await getAudioUrl(asset);
+    } catch {
+      emit("playback_failed", {
+        tokenData,
+        metadata: { errorType: "URL_SIGNING_FAILED" }
+      });
+      return null;
+    }
   };
 
-  const startStory = ({ silent = false, source = "voice", triggerIntent = null } = {}) => {
-    const story = randomItem(STORIES);
+  const useCatalog = async (revision) => {
+    try {
+      return await getCatalog(revision);
+    } catch {
+      emit("catalog_unavailable");
+      return null;
+    }
+  };
+
+  const start = async (mode, { silent = false, source = "voice", triggerIntent = null } = {}) => {
+    const view = await useCatalog();
+    if (!view) return emptyResponse();
+
+    const seed = createSeed();
+    const first = mode === "story" ? randomItem(view.stories) : shuffledTracks(view.music, seed)[0];
+    if (!first) return emptyResponse();
     const tokenData = {
-      mode: "story",
-      sequenceType: "story_plus_song",
+      v: 2,
+      rev: view.revision,
+      seed,
+      mode,
+      sequenceType: mode === "story" ? "story_plus_song" : "music_only",
       source,
       flowId: createFlowId(),
       playbackId: createPlaybackId(),
-      storyId: story.id,
-      step: "cuento",
-      trackIndex: 1
+      trackIndex: 1,
+      ...(mode === "story" ? { storyId: first.id, step: "cuento" } : { trackId: first.id })
     };
 
-    emit("story_flow_started", {
-      tokenData,
-      status: "started",
-      metadata: { triggerIntent }
-    });
-
-    emit("story_started", {
-      tokenData,
-      status: "directive_sent",
-      metadata: { triggerIntent }
-    });
-
-    const token = encodeToken(tokenData);
-    return playAudio(story.url, token, silent ? null : "Me encanta. Que empiece el cuento.", getStoryMetadata(story));
+    const url = await resolveAudioUrl(first, tokenData);
+    if (!url) return emptyResponse();
+    emit(`${mode}_flow_started`, { tokenData, status: "started", metadata: { triggerIntent } });
+    emit(`${mode}_started`, { tokenData, status: "directive_sent", metadata: { triggerIntent } });
+    const prompt = mode === "story" ? "Me encanta. Que empiece el cuento." : "Perfecto. Empieza la música.";
+    return playAudio(url, encodeToken(tokenData), silent ? null : prompt, metadata(first, tokenData.step));
   };
 
   const handleIntentByName = (intentName, opts = {}) => {
@@ -275,23 +123,23 @@ export const handler = async (event) => {
 
     if (intentName === "PlayMusicIntent") {
       emit("choice_selected", { source, surface, choice: "music", status: "recognized" });
-      return startMusic({ silent: fromWidget, source, triggerIntent: intentName });
+      return start("music", { silent: fromWidget, source, triggerIntent: intentName });
     }
 
     if (intentName === "PlayStoryIntent") {
       emit("choice_selected", { source, surface, choice: "story", status: "recognized" });
-      return startStory({ silent: fromWidget, source, triggerIntent: intentName });
+      return start("story", { silent: fromWidget, source, triggerIntent: intentName });
     }
 
     if (intentName === "ElegirAudioIntent") {
       const tipo = normalize(slotTipo);
       if (tipo.includes("musi")) {
         emit("choice_selected", { source, surface, choice: "music", status: "recognized" });
-        return startMusic({ silent: false, source, triggerIntent: intentName });
+        return start("music", { silent: false, source, triggerIntent: intentName });
       }
       if (tipo.includes("cuento") || tipo.includes("relato") || tipo.includes("historia")) {
         emit("choice_selected", { source, surface, choice: "story", status: "recognized" });
-        return startStory({ silent: false, source, triggerIntent: intentName });
+        return start("story", { silent: false, source, triggerIntent: intentName });
       }
 
       emit("choice_selected", { source, surface, choice: "unknown", status: "unrecognized" });
@@ -302,67 +150,57 @@ export const handler = async (event) => {
   };
 
   if (request.type === "AudioPlayer.PlaybackNearlyFinished") {
-    const tokenData = decodeToken(request.token);
-    if (!tokenData) return emptyResponse();
+    let tokenData = decodeToken(request.token);
+    if (!tokenData || tokenData.step === "cancion") return emptyResponse();
 
-    if (tokenData.mode === "story" && tokenData.step === "cuento") {
-      const story = STORY_BY_ID.get(tokenData.storyId);
-      const song = story ? MUSIC_BY_ID.get(story.songId) : null;
-      if (!song) return emptyResponse();
-
-      const nextTokenData = {
-        ...tokenData,
-        playbackId: createPlaybackId(),
-        parentPlaybackId: tokenData.playbackId,
-        step: "cancion",
-        trackId: song.id,
-        trackIndex: 2
+    if (legacyRevision && tokenData.v === undefined) {
+      const next = legacyNextTrack(tokenData);
+      if (!next) return emptyResponse();
+      const view = await useCatalog(legacyRevision);
+      const asset = view?.byId.get(next.trackId);
+      if (asset?.kind !== "musica") return emptyResponse();
+      const state = {
+        ...tokenData, ...next, playbackId: seedFromToken(request.token), parentPlaybackId: tokenData.playbackId
       };
-      const nextToken = encodeToken(nextTokenData);
-
-      emit("story_song_enqueued", {
-        tokenData: nextTokenData,
-        status: "queued"
-      });
-
-      return enqueueAudio(song.url, nextToken, request.token, getMusicMetadata("Cierre musical | Cuentos Luna"));
+      const url = await resolveAudioUrl(asset, state);
+      if (!url) return emptyResponse();
+      const name = tokenData.mode === "story" ? "story_song_enqueued" : "music_track_enqueued";
+      emit(name, { tokenData: state, status: "queued" });
+      return enqueueAudio(url, encodeToken(state), request.token, metadata(asset, state.step));
     }
 
-    if (tokenData.mode === "music") {
-      const currentMs = getMusicDurationMs(tokenData.trackId);
-      const remainingAfter = (tokenData.remainingMs ?? TARGET_MS) - currentMs;
-
-      if (remainingAfter <= 0) {
-        emit("music_flow_nearly_completed", {
-          tokenData,
-          remainingMs: 0,
-          listenedMs: currentMs,
-          status: "completion_scheduled"
-        });
+    const view = await useCatalog(tokenData.rev);
+    if (!view) return emptyResponse();
+    if (tokenData.v !== 2) {
+      const previous = view.byId.get(tokenData.storyId ?? tokenData.trackId);
+      if (!previous || (tokenData.mode === "story" ? previous.kind !== "cuento" : previous.kind !== "musica")) {
         return emptyResponse();
       }
-
-      const next = randomItem(MUSIC_TRACKS, tokenData.trackId);
-      const nextTokenData = {
-        ...tokenData,
-        playbackId: createPlaybackId(),
-        parentPlaybackId: tokenData.playbackId,
-        trackId: next.id,
-        trackIndex: (tokenData.trackIndex ?? 1) + 1,
-        remainingMs: remainingAfter
+      tokenData = {
+        v: 2, rev: view.revision, seed: seedFromToken(request.token),
+        mode: tokenData.mode, flowId: tokenData.flowId ?? createFlowId(), playbackId: tokenData.playbackId,
+        source: tokenData.source, sequenceType: tokenData.sequenceType, trackIndex: 1,
+        ...(tokenData.mode === "story" ? { storyId: previous.id, step: "cuento" } : { firstTrackId: previous.id })
       };
-      const nextToken = encodeToken(nextTokenData);
-
-      emit("music_track_enqueued", {
-        tokenData: nextTokenData,
-        remainingMs: remainingAfter,
-        status: "queued"
-      });
-
-      return enqueueAudio(next.url, nextToken, request.token, getMusicMetadata());
     }
+    const tracks = sessionTracks(view.music, tokenData);
+    const next = tracks[tokenData.mode === "story" ? 0 : tokenData.trackIndex];
+    if (!next) return emptyResponse();
 
-    return emptyResponse();
+    const nextTokenData = {
+      ...tokenData,
+      playbackId: seedFromToken(request.token),
+      parentPlaybackId: tokenData.playbackId,
+      trackId: next.id,
+      trackIndex: tokenData.trackIndex + 1,
+      ...(tokenData.mode === "story" && { step: "cancion" })
+    };
+
+    const url = await resolveAudioUrl(next, nextTokenData);
+    if (!url) return emptyResponse();
+    const name = tokenData.mode === "story" ? "story_song_enqueued" : "music_track_enqueued";
+    emit(name, { tokenData: nextTokenData, status: "queued" });
+    return enqueueAudio(url, encodeToken(nextTokenData), request.token, metadata(next, nextTokenData.step));
   }
 
   if (request.type === "AudioPlayer.PlaybackStarted") {
@@ -409,23 +247,15 @@ export const handler = async (event) => {
         status: "completed"
       });
     } else if (tokenData.mode === "music") {
-      const currentMs = getMusicDurationMs(tokenData.trackId);
-      const remainingAfter = (tokenData.remainingMs ?? TARGET_MS) - currentMs;
+      emit("music_track_completed", { tokenData, status: "completed" });
 
-      emit("music_track_completed", {
-        tokenData,
-        listenedMs: currentMs,
-        remainingMs: Math.max(remainingAfter, 0),
-        status: "completed"
-      });
-
-      if (remainingAfter <= 0) {
-        emit("music_flow_completed", {
-          tokenData,
-          listenedMs: currentMs,
-          remainingMs: 0,
-          status: "completed"
-        });
+      if (tokenData.v === 2) {
+        const view = await useCatalog(tokenData.rev);
+        if (view && tokenData.trackIndex === view.music.length) {
+          emit("music_flow_completed", { tokenData, status: "completed" });
+        }
+      } else if (legacyRevision && legacyRemainingAfter(tokenData) <= 0) {
+        emit("music_flow_completed", { tokenData, status: "completed" });
       }
     }
 
@@ -488,8 +318,7 @@ export const handler = async (event) => {
       status: "failed",
       stopReason: "playback_failed",
       metadata: {
-        errorType: request.error?.type ?? null,
-        errorMessage: request.error?.message ?? null
+        errorType: request.error?.type ?? null
       }
     });
 
@@ -554,8 +383,7 @@ export const handler = async (event) => {
       stopReason: request.reason ?? "unknown",
       metadata: {
         reason: request.reason ?? null,
-        errorType: request.error?.type ?? null,
-        errorMessage: request.error?.message ?? null
+        errorType: request.error?.type ?? null
       }
     });
     return emptyResponse();
@@ -563,3 +391,5 @@ export const handler = async (event) => {
 
   return speak("Lo siento, no te entendí. ¿Prefieres cuento o música?", false);
 };
+
+export const handler = createHandler();

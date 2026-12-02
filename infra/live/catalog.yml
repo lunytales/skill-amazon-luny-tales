@@ -1,0 +1,291 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Luny Tales Live private catalog and release roles, us-east-2
+Parameters:
+  OperatorPrincipalArn:
+    Type: String
+    AllowedPattern: '^arn:aws:iam::089534984729:(user|role)/[a-zA-Z0-9+=,.@_/-]+$'
+    Description: Verified dedicated operator principal in the Luny Tales account
+  IndexerArtifactVersion:
+    Type: String
+    Default: ''
+    Description: Exact S3 version of releases/indexer.zip
+  MaximumAudioBytes:
+    Type: Number
+    Default: 134217728
+    MinValue: 1
+    MaxValue: 268435456
+Conditions:
+  InstallIndexer: !Not [!Equals [!Ref IndexerArtifactVersion, '']]
+Resources:
+  CatalogFailures:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  CatalogEvents:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 540
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt CatalogFailures.Arn
+        maxReceiveCount: 6
+  BucketNotifications:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref CatalogEvents]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt CatalogEvents.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:s3:::luny-tales-live-catalog-${AWS::AccountId}'
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: BucketNotifications
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'luny-tales-live-catalog-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      VersioningConfiguration: {Status: Enabled}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompletePublicationUploads
+            Status: Enabled
+            Prefix: publicacion/
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 7}
+      NotificationConfiguration:
+        QueueConfigurations:
+          - Event: 's3:ObjectCreated:*'
+            Queue: !GetAtt CatalogEvents.Arn
+            Filter:
+              S3Key:
+                Rules: [{Name: prefix, Value: 'publicacion/'}]
+          - Event: 's3:ObjectRemoved:*'
+            Queue: !GetAtt CatalogEvents.Arn
+            Filter:
+              S3Key:
+                Rules: [{Name: prefix, Value: 'publicacion/'}]
+      Tags:
+        - {Key: Project, Value: LunyTales}
+        - {Key: Stage, Value: live}
+  RequireTls:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref AudioBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt AudioBucket.Arn
+              - !Sub '${AudioBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  IndexerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/LunyTalesLiveIndexer
+      RetentionInDays: 7
+  IndexerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReconcileLiveCatalog
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt AudioBucket.Arn
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !GetAtt AudioBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ['publicacion/cuentos/*', 'publicacion/musica/*']
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource:
+                  - !Sub '${AudioBucket.Arn}/publicacion/cuentos/*'
+                  - !Sub '${AudioBucket.Arn}/publicacion/musica/*'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource:
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/actual.json'
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/revisiones/*.json'
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt CatalogEvents.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt IndexerLogs.Arn
+  Indexer:
+    Type: AWS::Lambda::Function
+    Condition: InstallIndexer
+    DependsOn: IndexerLogs
+    Properties:
+      FunctionName: LunyTalesLiveIndexer
+      Runtime: nodejs22.x
+      Handler: indexer/index.handler
+      Role: !GetAtt IndexerRole.Arn
+      MemorySize: 512
+      Timeout: 90
+      Environment:
+        Variables:
+          AUDIO_BUCKET: !Ref AudioBucket
+          MAX_AUDIO_BYTES: !Sub '${MaximumAudioBytes}'
+      Code:
+        S3Bucket: !Ref AudioBucket
+        S3Key: releases/indexer.zip
+        S3ObjectVersion: !Ref IndexerArtifactVersion
+  IndexerSubscription:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: InstallIndexer
+    Properties:
+      EventSourceArn: !GetAtt CatalogEvents.Arn
+      FunctionName: !Ref Indexer
+      BatchSize: 5
+      FunctionResponseTypes: [ReportBatchItemFailures]
+  SkillRuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesLiveRuntime
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadLiveCatalog
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !GetAtt AudioBucket.Arn
+                Condition:
+                  StringEquals:
+                    s3:prefix: catalogo/v1/actual.json
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/actual.json'
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/revisiones/*.json'
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource:
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/actual.json'
+                  - !Sub '${AudioBucket.Arn}/publicacion/cuentos/*'
+                  - !Sub '${AudioBucket.Arn}/publicacion/musica/*'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:us-east-1:${AWS::AccountId}:log-group:/aws/lambda/LunyTalesSK:*'
+  PublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesLivePublisher
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Ref OperatorPrincipalArn}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PublishAndVerifyLive
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub '${AudioBucket.Arn}/publicacion/cuentos/*.mp3'
+                  - !Sub '${AudioBucket.Arn}/publicacion/musica/*.mp3'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/actual.json'
+                  - !Sub '${AudioBucket.Arn}/catalogo/v1/revisiones/*.json'
+  ReleaseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: LunyTalesLiveRelease
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Ref OperatorPrincipalArn}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: StageIndexerAndChangeExistingSkill
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObjectVersion]
+                Resource: !Sub '${AudioBucket.Arn}/releases/indexer.zip'
+              - Effect: Allow
+                Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:GetPolicy]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-1:${AWS::AccountId}:function:LunyTalesSK'
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-1:${AWS::AccountId}:function:LunyTalesSK:*'
+                  - !Sub 'arn:${AWS::Partition}:lambda:us-east-2:${AWS::AccountId}:function:LunyTalesLiveIndexer'
+              - Effect: Allow
+                Action: [lambda:UpdateFunctionCode, lambda:UpdateFunctionConfiguration, lambda:PublishVersion]
+                Resource: !Sub 'arn:${AWS::Partition}:lambda:us-east-1:${AWS::AccountId}:function:LunyTalesSK'
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !GetAtt SkillRuntimeRole.Arn
+                  - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/service-role/LunyTalesSK-role-ulzay2t4'
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource:
+                  - !GetAtt IndexerLogs.Arn
+                  - !Sub 'arn:${AWS::Partition}:logs:us-east-1:${AWS::AccountId}:log-group:/aws/lambda/LunyTalesSK:*'
+Outputs:
+  CatalogBucket:
+    Value: !Ref AudioBucket
+  CatalogQueueUrl:
+    Value: !Ref CatalogEvents
+  CatalogFailureQueueUrl:
+    Value: !Ref CatalogFailures
+  SkillRuntimeRoleArn:
+    Value: !GetAtt SkillRuntimeRole.Arn
+  ReleaseRoleArn:
+    Value: !GetAtt ReleaseRole.Arn
+  PublisherRoleArn:
+    Value: !GetAtt PublisherRole.Arn

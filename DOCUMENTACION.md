@@ -1,6 +1,6 @@
 # Documentación técnica de Cuentos Luna
 
-Referencia del estado publicado el 30 de noviembre de 2026. La estrategia aprobada para los siguientes cambios está en [decisiones de producto y hoja de ruta](docs/DECISIONES_Y_HOJA_DE_RUTA.md).
+Estado efectivo desde el corte P2 del 2 de diciembre de 2026. La referencia anterior está en el tag `p0-production-2026-11-30`. El [cierre del corte](docs/CORTE_P2_LIVE.md) conserva las evidencias y el procedimiento de reversión.
 
 ## Producción
 
@@ -9,26 +9,18 @@ Referencia del estado publicado el 30 de noviembre de 2026. La estrategia aproba
 | Alexa | Cuentos Luna, en estado `live` para `es-ES`, `es-US` y `es-MX`. Certificación aprobada el 28 de abril de 2026. |
 | Invocación | `cuentos luna`. Alexa ofrece elegir cuento o música. |
 | Lambda | `LunyTalesSK` en `us-east-1`, Node.js 22.x, x86_64, handler `index.handler`, 128 MB y timeout de 3 s. |
-| Endpoint | Alexa invoca el ARN de la función sin calificador. La referencia numerada se conserva para recuperación. |
-| S3 | `luma-tales-audio` en `us-east-2`, tres cuentos, ocho canciones y recursos visuales. |
+| Endpoint | Alexa invoca el mismo ARN sin calificador. La versión 2 conserva P2 y la versión 1 conserva P0 para recuperación. |
+| S3 | Catálogo Live versionado en `luny-tales-live-catalog-089534984729`, con cuatro cuentos y ocho canciones privadas en `us-east-2`. `luma-tales-audio` conserva las imágenes y URLs legadas durante el drenaje. |
+| Indexación | `LunyTalesLiveIndexer` y SQS en `us-east-2`. Un MP3 válido bajo `publicacion/cuentos/` o `publicacion/musica/` actualiza el catálogo. |
 | CloudWatch | `/aws/lambda/LunyTalesSK`, retención de siete días. |
 
 El modelo usa `ElegirAudioIntent` con el slot `tipo` y el tipo `TIPO_AUDIO`. `cuentos luna` se eligió por su reconocimiento en pruebas con dispositivos. Se manejan Stop, Cancel y Pause con una directiva de detención.
 
 ## Reproducción vigente
 
-1. Lambda genera una directiva `AudioPlayer.Play` y Alexa descarga el MP3 desde S3.
-2. Los eventos posteriores llevan un token base64url que identifica el flujo y la pista. `PlaybackNearlyFinished` permite encolar el siguiente recurso con `expectedPreviousToken`.
-3. En modo cuento, se elige un cuento al azar y se encola la canción asociada en código. En modo música, se eligen pistas hasta acumular aproximadamente 20 minutos, evitando repetir la pista inmediatamente anterior.
-4. Al terminar el flujo, la skill permanece en silencio.
-
-| ID del cuento | Título | Canción asociada en producción |
-| --- | --- | --- |
-| `cuento-uno` | ¿Quién vive en la cueva? | `m-1` |
-| `cuento-dos` | Donde florecen los deseos | `m-2` |
-| `cuento-tres` | Lira y la lluvia de risas | `m-3` |
-
-Las claves de los audios son `cuento-uno.mp3` a `cuento-tres.mp3` y `m-1.mp3` a `m-8.mp3`. Los MP3 respaldados son mono de 24 kHz y 48 kbps. Los arreglos y duraciones de esta versión están en [lambda/index.mjs](lambda/index.mjs).
+1. Lambda consulta el catálogo, fija la revisión en el token de la sesión y firma la versión S3 del audio al emitir `Play` o `ENQUEUE`. Alexa descarga el MP3 directamente desde S3.
+2. En modo cuento, la skill elige un cuento y al final encola una única canción aleatoria. En modo música, reproduce la playlist activa completa en orden aleatorio sin repetir.
+3. Al terminar el flujo, la skill permanece en silencio. Las sesiones iniciadas antes del corte conservan la canción de cierre o el tiempo restante según el token P0.
 
 ## Widget y visuales
 
@@ -39,9 +31,9 @@ Las claves de los audios son `cuento-uno.mp3` a `cuento-tres.mp3` y `m-1.mp3` a 
 
 ## Acceso y observabilidad
 
-El estado respaldado permite `GetObject` anónimo para las claves conocidas y deniega el listado anónimo. S3 conserva cifrado SSE-S3 y ACL deshabilitadas. El bucket se respaldó con el versionado deshabilitado. La política de invocación de Lambda vincula Alexa con este identificador de skill.
+El catálogo, los manifiestos y los MP3 de Live están en el bucket privado. El runtime solo puede leer el catálogo y las versiones de audio necesarias para firmar cada directiva. Development usa un bucket, una cola, un indexador y una Lambda de Alexa independientes. Las imágenes públicas se sirven desde el bucket legado.
 
-La producción usa analytics en modo `cheap` y registro del evento completo desactivado. Se conservan `choice_selected`, `story_started`, `story_completed` y `story_song_playback_started`. `choice_selected` distingue voz y widget. Un inicio registrado representa la directiva emitida. Un final registrado representa el evento de fin de AudioPlayer. `PlaybackFailed` se maneja en el código y el filtro actual descarta su evento analítico.
+Producción usa analytics en modo `cheap` y mantiene desactivado el registro del evento completo. Los eventos de inicio, finalización y fallos de reproducción permiten comprobar la revisión y etapa del flujo según el [resultado del corte](docs/CORTE_P2_LIVE.md). Un inicio de cuento registrado representa la directiva emitida. Los eventos de fin dependen de AudioPlayer.
 
 El dashboard de producto usa `q01` y `q02`. Las consultas `q03`, `q04` y `q05` son diagnósticos puntuales. La disponibilidad de `q05` en el repositorio describe su fuente y permite cargarla bajo demanda.
 
