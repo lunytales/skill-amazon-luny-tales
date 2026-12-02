@@ -1,26 +1,33 @@
 # Recuperación de Luny Tales
 
-GitHub conserva código, infraestructura e historial. Google Drive conserva los originales editoriales. Los respaldos técnicos están en el bucket privado versionado `luny-tales-recovery-089534984729` en `us-east-1`, separado de los stacks de producción y Development. CloudFormation conserva el bucket al retirar el stack. Usa SSE-S3, TLS y los cuatro bloqueos de acceso público. Ningún runtime necesita leerlo. El respaldo sobrevive a la pérdida del equipo o del stack de producción y pertenece a la misma cuenta AWS del proyecto.
+GitHub conserva código, infraestructura, calendario de referencia e historial. Google Drive conserva los originales editoriales. Los respaldos técnicos están versionados y cifrados en el bucket privado `luny-tales-recovery-089534984729` en `us-east-1`. El bucket sobrevive a la pérdida de un equipo o de un stack de aplicación y pertenece a la cuenta AWS del proyecto. CloudFormation conserva el bucket y su política TLS. Los runtimes usan únicamente sus buckets operativos.
 
-## Qué recuperar
+## Artefactos y acceso
 
-- `backups/p2/2026-12-02/reader-v2.zip` contiene el paquete exacto de `LunyTalesSK:2`, compatible con el catálogo y los audios firmados de Live.
-- `backups/p2/2026-12-02/p2-recovery.tar.gz` contiene configuraciones, paquete y modelos de Alexa, indexador, catálogos Live y Development, 12 MP3 aprobados, imágenes públicas, referencias a Git y versiones Dev 1 y 2 y `$LATEST`. El ZIP P0 y sus configuraciones se conservan como referencia histórica.
-- Consultar las versiones y SHA-256 de [los respaldos verificados](CORTE_P2_LIVE.md#cierre-de-protección-y-recuperación). Usar credenciales temporales con acceso al objeto y a su versión exacta. Guardar la descarga en un directorio temporal privado e inspeccionar `SHA256SUMS` dentro del archivo antes de aplicar cambios.
+- Los ZIP exactos de P3 y el estado de su corte están en `backups/p3/2026-12-02/`. Usar los VersionId y hashes de [el corte de P3](CORTE_P3_LIVE.md#respaldos-y-referencias).
+- El paquete Alexa, los modelos, los visuales y los 12 MP3 aprobados están en el respaldo P2 bajo `backups/p2/2026-12-02/`. Los MP3 trasladados en P3 conservan los mismos bytes. El respaldo P2 también retiene el código, las configuraciones y los catálogos previos para auditoría o reconstrucción. [Versiones y hashes de P2](CORTE_P2_LIVE.md#cierre-de-protección-y-recuperación)
+- Usar credenciales temporales autorizadas para leer el objeto y su versión exacta. Descargar en un directorio privado en el equipo desde el que se opera y comprobar SHA-256.
 
 ```sh
 aws s3api get-object --region us-east-1 --bucket luny-tales-recovery-089534984729 \
   --key "$CLAVE" --version-id "$VERSION_ID" "$DESTINO"
 ```
 
-## Reversión de Live con audio privado
+## Reversión de código desde P3
 
-Conservar el ARN de Alexa. Verificar el catálogo, el rol y el entorno de la versión numerada 2 de `LunyTalesSK`. Tomar un respaldo de la configuración actual. Ensayar primero `UpdateFunctionCode` con `DryRun`. Una identidad autorizada para el objeto de recuperación puede indicar bucket, clave y versión de `reader-v2.zip`. Si se opera con el rol de release acotado, una identidad de lectura del respaldo obtiene el ZIP y verifica su SHA-256, y el rol de release lo usa localmente con `--zip-file`. Ejecutar el cambio sobre la Lambda existente con su `RevisionId`; conservar el rol Live, el bucket privado y `LEGACY_CATALOG_REVISION` de la configuración respaldada cuando la revisión siga presente. Comparar el SHA-256 con la versión 2 y verificar cuento, rango firmado, visuales y CloudWatch. El flujo de recuperación usa P2 y el acceso al audio sigue firmado.
+1. Mantener el ARN publicado de `LunyTalesSK` y obtener la configuración y el `RevisionId` vigentes. Identificar el lector y el indexador P3 de [la referencia verificada](CORTE_P3_LIVE.md#respaldos-y-referencias). Sus paquetes entienden los manifiestos y los tokens ya emitidos en P2 y P3.
+2. En Virginia, ensayar `UpdateFunctionCode` con `DryRun` y la versión S3 exacta de `reader.zip`. Una identidad de lectura también puede bajar el ZIP verificado para que el rol de release lo aplique mediante `--zip-file`. Aplicar al mismo ARN, con el `RevisionId` vigente. Mantener el rol Live, `CATALOG_SCHEMA_MIN=2`, `LEGACY_CATALOG_REVISION`, el bucket privado y las regiones de la referencia.
+3. En Ohio, restaurar el ZIP indexador P3 mediante `infra/live/catalog.yml` y su parámetro `IndexerArtifactVersion`. El objeto exacto de despliegue reside en `releases/indexer.zip` del bucket Live. Si hace falta reconstruirlo, usar los mismos bytes del respaldo privado y verificar su hash antes de crear el conjunto de cambios.
+4. Contrastar hashes, logs y DLQ. Invocar en SMAPI la etapa Live para probar una sesión nueva y una continuación fijada a una revisión anterior. Verificar la firma por rango y la respuesta de cierre. Las versiones P2 numeradas sirven como referencia previa a la activación de P3. La recuperación posterior al corte usa paquetes P3 y conserva el formato del puntero.
 
-Si el incidente se limita al catálogo, conservar el runtime y restaurar el puntero a una revisión válida con la escritura condicional indicada en la [operación editorial](OPERACION_CATALOGO_P2.md#diagnóstico-y-retención). El ARN original sigue en Virginia. En una reconstrucción del bucket de Ohio, validar la configuración de `infra/live/catalog.yml`, cargar el ZIP respaldado del indexador y los MP3 en los prefijos de publicación. Dejar que el indexador cree las nuevas versiones y el nuevo puntero. Verificar hashes y metadatos y usar la nueva revisión de arranque al restaurar la configuración de Lambda. Los tokens que apuntaban a versiones perdidas del bucket anterior no se pueden reconstruir en el dispositivo.
+## Reparación de calendario o catálogo
 
-## Reversión de Development
+Para revertir un cambio de calendario, volver a cargar por ETag la configuración aprobada sobre el mismo inventario y verificar la revisión recién publicada. Los tokens en curso siguen referenciando el manifiesto que fijaron al iniciar.
 
-Usar el código y la configuración de `LunyTalesSK-P1:2` para recuperar el P2 editorial verificado, o la versión 1 cuando la reversión requiera el runtime P1. Dev conserva su propio bucket, los logs y el endpoint de la skill original en etapa Development. La versión 1 usa las copias privadas del prefijo `audio/` del laboratorio. El respaldo contiene la correspondencia entre las claves P0 y los bytes aprobados para recuperarlas si es necesario. Mantener aparte los roles y el OIDC de la rama `p2/catalog-development`.
+Para reparar un puntero, confirmar primero la generación de elegibilidad de la última publicación vigente. Validar un manifiesto, sus permisos y las versiones de audio antes de restaurar el puntero por ETag en una ventana sin escritores. Los candidatos de recuperación para nuevas selecciones de cuento deben compartir la generación confirmada, de modo que no reviertan reclasificaciones ni vuelvan a habilitar cuentos fuera de temporada. Si no es posible confirmar esa generación, mantener el cierre silencioso de cuento y reconstruir una revisión P3 a partir del último inventario editorial autorizado. Luego reconciliar S3 y DLQ. [Contrato de recuperación](CONTRATO_CATALOGO.md#lectura-y-reproducción)
 
-Las versiones y políticas P0 están disponibles para auditoría en Git y en el respaldo. Las URLs que P0 emitía apuntan a los objetos legados, por lo que la ruta de recuperación de Live usa la versión 2.
+Ante pérdida del bucket de Ohio, reconstruir la infraestructura con `infra/live/catalog.yml` y cargar el ZIP indexador, los audios y el calendario de los respaldos. Validar el inventario y rehacer el manifiesto P3 desde la referencia respaldada usando los mismos IDs y hashes y los nuevos VersionId de S3. Cargar el manifiesto validado y publicar su puntero de forma condicional antes de habilitar el tráfico. Las sesiones que apuntaban a versiones perdidas del bucket anterior no se pueden recuperar en el dispositivo.
+
+## Development
+
+Mantener su bucket, cola, roles OIDC y endpoint independientes, con la rama `p2/catalog-development`. Recuperar el lector ponderado `LunyTalesSK-P1:4` y el indexador `LunyTalesP2Indexer:2` con sus configuraciones verificadas. Aplicar la misma regla de generación al reparar su puntero. La evidencia de validación previa a Live sigue en la [referencia de Development](https://github.com/lunytales/skill-amazon-luny-tales/blob/5b4846ee71d3ba4fdabb9af9321a7a5bdec05708/docs/OPERACION_TEMPORADAS_P3.md).

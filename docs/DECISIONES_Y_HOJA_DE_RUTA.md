@@ -5,7 +5,7 @@ Decisiones aprobadas el 30 de noviembre de 2026. El comportamiento vigente se de
 ## Comportamiento objetivo
 
 - **Invocación permanente.** El nombre `cuentos luna` es inmutable. Las pruebas y despliegues deben preservar el reconocimiento de voz y la estabilidad de Live.
-- **Cuento.** Elegir un cuento aleatorio del catálogo activo. Después, elegir y reproducir una sola canción aleatoria del catálogo musical activo. La elección musical es independiente del cuento. Terminar en silencio.
+- **Cuento.** Elegir un cuento al azar entre los elegibles en el calendario editorial. Dar peso 1 a cada general y peso configurable, inicialmente 1,5, a cada estacional. Después, elegir y reproducir una sola canción aleatoria del catálogo musical activo. La elección musical es independiente del cuento. Terminar en silencio.
 - **Música.** Barajar la playlist activa y reproducirla completa, con cada pista una sola vez por sesión y sin límite de aproximadamente 20 minutos. Terminar en silencio.
 - **Cierre permanente.** La terminación normal es silenciosa. Conservar el acceso por voz, el widget y la presentación visual en dispositivos compatibles.
 
@@ -15,7 +15,7 @@ Decisiones aprobadas el 30 de noviembre de 2026. El comportamiento vigente se de
 2. Joel puede delegar a Codex la preparación del archivo, la carga y la comprobación de su incorporación.
 3. Ambas modalidades usan el mismo flujo de validación e indexación. Un archivo válido queda disponible para selección aleatoria por la skill. La publicación funciona aunque Codex esté desconectado.
 
-El contrato debe permitir publicar con un solo archivo, sin editar el código, el manifiesto o asociaciones entre pistas. El [contrato de P2](CONTRATO_CATALOGO_P2.md) define los metadatos que se derivan de los bytes y de la clave S3. Las entradas requieren IDs estables, revisiones identificables, validación y una ruta de recuperación.
+El contrato debe permitir publicar con un solo archivo, sin editar el código, el manifiesto o asociaciones entre pistas. El [contrato del catálogo](CONTRATO_CATALOGO.md) define los metadatos que se derivan de los bytes y de la clave S3. Las entradas requieren IDs estables, revisiones identificables, validación y una ruta de recuperación.
 
 ## Escalabilidad y aceptación de P2
 
@@ -30,7 +30,8 @@ El contrato debe permitir publicar con un solo archivo, sin editar el código, e
 | --- | --- |
 | P0 | Consolidar en Git lo publicado, respaldar recursos y configuración y probar la recuperación. |
 | P1 | Probar entrega temporal, proteger los MP3 y observar fallos de reproducción. P2 usa firmas de S3 tras validar la reproducción. CloudFront con OAC y URLs firmadas sigue como alternativa. |
-| P2 | Incorporar MP3 válidos mediante un catálogo independiente de la skill y aplicar el comportamiento objetivo. El [contrato técnico de P2](CONTRATO_CATALOGO_P2.md) define el catálogo. El corte a Live quedó aplicado el 2 de diciembre de 2026. [Estado y reversión](CORTE_P2_LIVE.md) |
+| P2 | Incorporar MP3 válidos mediante un catálogo independiente de la skill y aplicar el comportamiento objetivo. El corte a Live quedó aplicado el 2 de diciembre de 2026. [Evidencias históricas](CORTE_P2_LIVE.md) |
+| P3 | Incorporar temporadas y ponderación por cuento con un calendario versionado en S3. [Corte a Live](CORTE_P3_LIVE.md) |
 
 El diseño conserva Lambda de Alexa en `us-east-1` y S3 en `us-east-2`. El indexador del catálogo opera en Ohio como una Lambda independiente. Cualquier cambio de región requiere justificación y validación específicas.
 
