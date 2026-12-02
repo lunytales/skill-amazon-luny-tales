@@ -21,10 +21,10 @@ Elegir el entorno antes de operar. Usar credenciales temporales del proyecto y c
    - Canciones en `publicacion/musica/<archivo>.mp3`.
 
    El indexador valida tamaño, formato, duración y duplicados. Revisar que el puntero y el manifiesto activo registren la clave como `activo`, con la versión S3 y el SHA-256 de la carga. Una sola carga activa el flujo. En los cuentos, la carpeta determina cuándo pueden entrar al sorteo.
-2. **Reemplazar.** Subir el archivo corregido a la **misma clave**. Se conservan el ID lógico y las versiones previas. Un reemplazo rechazado conserva el último audio válido si sigue disponible. Una nueva clave crea otra entrada y el indexador comprueba duplicados de contenido. Para reclasificar conservando identidad, usar el traslado controlado.
-3. **Retirar.** En Development, usar una identidad autorizada para la clave. El rol OIDC `LunyTalesP2Publication` tiene baja limitada a sus objetos de prueba. En Live, la baja corresponde a un operador autorizado para `s3:DeleteObject` sobre esa clave. El rol `LunyTalesLivePublisher` se limita a alta, reemplazo y verificación. Ejecutar la baja **sin especificar `VersionId`**. Eso crea un marcador de borrado. Verificar `observado.estado: retirado` y `activo: null` en el manifiesto. Se conserva el audio de las revisiones que puedan usar sesiones en curso. Para republicar, cargar otra vez el archivo aprobado en la misma clave.
+2. **Reemplazar.** Subir el archivo corregido a la **misma clave** usando el ETag actual como condición. Verificar antes con `HeadObject` que el VersionId coincide con `observado.versionId`. Se conservan el ID lógico y las versiones previas. Un reemplazo rechazado conserva el último audio válido si sigue disponible. Una nueva clave crea otra entrada y el indexador comprueba duplicados de contenido. Para reclasificar conservando identidad, usar el traslado controlado.
+3. **Retirar.** En Development, usar una identidad autorizada para la clave. El rol OIDC `LunyTalesP2Publication` tiene baja limitada a sus objetos de prueba. En Live, la baja corresponde a un operador autorizado para `s3:DeleteObject` sobre esa clave. El rol `LunyTalesLivePublisher` escribe MP3 y lee el catálogo. La lectura de metadatos de un MP3 y la baja requieren permisos propios. Verificar la versión actual y ejecutar la baja con su ETag **sin especificar `VersionId`**. Eso crea un marcador de borrado. Verificar `observado.estado: retirado` y `activo: null` en el manifiesto. Se conserva el audio de las revisiones que puedan usar sesiones en curso. Para republicar, cargar otra vez el archivo aprobado en la misma clave.
 
-Se puede trabajar desde la consola S3, un cliente con permisos temporales o con ayuda de Codex. Con AWS CLI, seleccionar el perfil autorizado y asignar `AUDIO_BUCKET` y `KEY` según la tabla y la operación. `MP3` es el archivo aprobado descargado de Drive en el equipo desde el que se opera.
+Se puede trabajar desde la consola S3, un cliente con permisos temporales o con ayuda de Codex. Con AWS CLI, seleccionar el perfil autorizado y asignar `AUDIO_BUCKET` y `KEY` según la tabla y la operación. `MP3` es el archivo aprobado descargado de Drive en el equipo desde el que se opera. Para reemplazo y baja, `ETAG` es el ETag exacto obtenido con la identidad autorizada y conservando sus comillas si S3 las devuelve.
 
 ```sh
 # Alta. Se protege contra la sustitución accidental de una clave existente.
@@ -33,10 +33,10 @@ aws s3api put-object --region us-east-2 --bucket "$AUDIO_BUCKET" --key "$KEY" \
 
 # Reemplazo deliberado. Se obtiene un VersionId nuevo.
 aws s3api put-object --region us-east-2 --bucket "$AUDIO_BUCKET" --key "$KEY" \
-  --body "$MP3" --content-type audio/mpeg
+  --body "$MP3" --content-type audio/mpeg --if-match "$ETAG"
 
 # Baja lógica. Reservar DeleteObjectVersion para el procedimiento de purga.
-aws s3api delete-object --region us-east-2 --bucket "$AUDIO_BUCKET" --key "$KEY"
+aws s3api delete-object --region us-east-2 --bucket "$AUDIO_BUCKET" --key "$KEY" --if-match "$ETAG"
 ```
 
 Para verificar, leer `catalogo/v1/actual.json` y el objeto `catalogo/v1/revisiones/<revision>.json` que señala el puntero. Si la entrada tarda, consultar la cola y el grupo de logs del indexador del entorno. Un MP3 inválido se informa en `observado.motivo`. Si hay una falla temporal, resolver la causa y reprocesar la DLQ con una identidad autorizada para la cola correspondiente.
