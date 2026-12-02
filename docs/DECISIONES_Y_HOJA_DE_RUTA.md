@@ -1,6 +1,6 @@
 # Decisiones de producto y hoja de ruta
 
-Decisiones aprobadas el 30 de noviembre de 2026. El comportamiento consolidado en P0 se describe en [documentación técnica](../DOCUMENTACION.md).
+Decisiones aprobadas el 30 de noviembre de 2026. El comportamiento vigente se describe en [documentación técnica](../DOCUMENTACION.md).
 
 ## Comportamiento objetivo
 
@@ -15,7 +15,7 @@ Decisiones aprobadas el 30 de noviembre de 2026. El comportamiento consolidado e
 2. Joel puede delegar a Codex la preparación del archivo, la carga y la comprobación de su incorporación.
 3. Ambas modalidades usan el mismo flujo de validación e indexación. Un archivo válido queda disponible para selección aleatoria por la skill. La publicación funciona aunque Codex esté desconectado.
 
-El contrato debe permitir publicar con un solo archivo, sin editar el código, el manifiesto o asociaciones entre pistas. El diseño de P2 definirá cómo llevar los metadatos en el MP3 o derivarlos de su ubicación de manera inequívoca. Las entradas requieren IDs estables, revisiones identificables, validación y una ruta de recuperación.
+El contrato debe permitir publicar con un solo archivo, sin editar el código, el manifiesto o asociaciones entre pistas. El [contrato de P2](CONTRATO_CATALOGO_P2.md) define los metadatos que se derivan de los bytes y de la clave S3. Las entradas requieren IDs estables, revisiones identificables, validación y una ruta de recuperación.
 
 ## Escalabilidad y aceptación de P2
 
@@ -29,17 +29,19 @@ El contrato debe permitir publicar con un solo archivo, sin editar el código, e
 | Fase | Alcance |
 | --- | --- |
 | P0 | Consolidar en Git lo publicado, respaldar recursos y configuración y probar la recuperación. |
-| P1 | Probar entrega temporal, proteger los MP3 y observar fallos de reproducción. Las firmas de S3 se evaluarán primero. CloudFront con OAC y URLs firmadas sigue como alternativa. |
+| P1 | Probar entrega temporal, proteger los MP3 y observar fallos de reproducción. P2 usa firmas de S3 tras validar la reproducción. CloudFront con OAC y URLs firmadas sigue como alternativa. |
 | P2 | Incorporar MP3 válidos mediante un catálogo independiente de la skill y aplicar el comportamiento objetivo. El [contrato técnico de P2](CONTRATO_CATALOGO_P2.md) define el catálogo. El corte a Live quedó aplicado el 2 de diciembre de 2026. [Estado y reversión](CORTE_P2_LIVE.md) |
 
 El diseño conserva Lambda de Alexa en `us-east-1` y S3 en `us-east-2`. El indexador del catálogo opera en Ohio como una Lambda independiente. Cualquier cambio de región requiere justificación y validación específicas.
 
 Diseñar con mínimo privilegio, costos bajos e infraestructura como código proporcional. Mantener separadas las responsabilidades de publicación, selección y reproducción. La arquitectura podrá admitir nuevas reglas de selección cuando exista necesidad de producto.
 
-El [plan de catálogo y rotación](../PLAN_FUTURO_CATALOGO_DINAMICO_Y_ROTACION.md) se conserva como registro histórico. La automatización se prioriza con el tamaño actual del catálogo.
+## Decisiones que siguen abiertas
+
+Priorizar contenido y observar la repetición percibida. Si la evidencia lo justifica, evaluar primero excluir el último cuento y medir el resultado antes de adoptar una rotación más compleja. Una futura memoria de escucha distinguiría el hogar de una persona y requeriría revisar qué datos se conservan y por cuánto tiempo. La necesidad de una base de datos se determina por las métricas de latencia, tamaño o contención, sin umbrales fijos de cantidad de cuentos.
 
 ## Limpieza de pruebas y recuperación
 
 - Toda prueba debe tener un procedimiento de limpieza que identifique los recursos que crea o modifica, la evidencia que debe conservarse y cómo revertir la prueba si falla.
 - Revisar skills e invitaciones beta, funciones Lambda, buckets y objetos, roles IAM y políticas, stacks, workflows y archivos temporales. Antes de eliminar un recurso, verificar que producción, Development y los mecanismos de recuperación carecen de dependencias sobre él. Conservar la infraestructura en uso, los respaldos y las evidencias relevantes.
-- Completar y verificar las pruebas en Development de Cuentos Luna antes de retirar la skill independiente `Cuentos Luna P1 Prueba`. Retirar entonces sus recursos exclusivos confirmados, documentar los cambios, y volver a comprobar los endpoints y permisos que se conservan. [Laboratorio P1](LABORATORIO_P1.md)
+- La skill independiente de prueba P1 se retiró tras validar Development en la skill original. Las evidencias históricas de P1 y su documentación se encuentran en el tag `p2-live-2026-12-02`. Las versiones de recuperación y el catálogo de Development siguen disponibles.
