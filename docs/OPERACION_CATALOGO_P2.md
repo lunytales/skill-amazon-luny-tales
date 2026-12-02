@@ -11,9 +11,16 @@ El flujo y el formato están definidos en el [contrato P2](CONTRATO_CATALOGO_P2.
 
 El catálogo trabaja sobre el último estado de S3 por clave y protege la publicación del puntero mediante el ETag. Los fallos permanentes se registran con códigos. Los errores de infraestructura y conflictos no resueltos activan reintentos. En CloudWatch, consultar `/aws/lambda/LunyTalesP2Indexer` en Ohio y `/aws/lambda/LunyTalesSK-P1` en Virginia. Las URLs firmadas quedan fuera de la telemetría.
 
+## Evidencia del 2 de diciembre de 2026
+
+- AWS incorporó 20 cuentos concurrentes en 11,7 s y conservó los 11 audios iniciales. Verificó 7 páginas de conciliación, rechazo de un reemplazo inválido, deduplicación, sustitución de versión, baja y reactivación. La descarga anónima devolvió `403` y el rango firmado `206`. La limpieza retiró 21 claves de prueba del catálogo activo. [Ejecución de GitHub Actions](https://github.com/lunytales/skill-amazon-luny-tales/actions/runs/46949410349)
+- SMAPI comprobó `Play` y `ENQUEUE` en Development con el `VersionId` firmado y la revisión fijada en el token. El manifiesto y ETag de Live, el código y la política de `LunyTalesSK` y la política del bucket publicado coincidieron con la referencia anterior. El código P1 aprobado quedó publicado como versión `1` de `LunyTalesSK-P1`.
+- Se retiraron la skill independiente de P1, su beta y su permiso exclusivo tras comprobar que Development, Live y la recuperación no dependían de ellos. Se conservó la evidencia en el respaldo privado. CloudFormation confirmó que la candidata conserva el permiso de la skill original y los archivos de audio siguen privados.
+
 ## Publicación y verificación
 
 - Subir un único MP3 a `publicacion/cuentos/` o `publicacion/musica/` en el bucket privado de Development. Una sustitución usa la clave exacta anterior. La baja usa un marcador de borrado. Para una reposición, subir otra vez el MP3.
+- Para publicar desde herramientas, ejecutar `node infra/p2/publish-audio.mjs cuento '<archivo.mp3>'` con `AUDIO_BUCKET` y credenciales temporales autorizadas. Usar `musica` para canciones. Un nombre de destino opcional permite reemplazar la clave exacta de una entrada. La herramienta comprueba el estado de la versión cargada y no despliega Lambda.
 - Para comprobar exactamente una clave o ID, ejecutar `node infra/p2/probe-audio.mjs '<clave o id>'` con `AUDIO_BUCKET` y una sesión IAM de Development con lectura de catálogo y de la versión. El resultado registra la versión, la directiva y los códigos HTTP. El script no forma parte del ZIP de Alexa.
 - Si falta una notificación o se reparó una falla, ejecutar `node infra/p2/reconcile.mjs` con `AUDIO_BUCKET`, `CATALOG_QUEUE_URL`, AWS CLI y una identidad autorizada. La herramienta pagina el inventario, incorpora claves del catálogo activas que hayan desaparecido y encola solicitudes de conciliación. Amazon S3 es la fuente vigente. Revisar y reprocesar la DLQ una vez corregida la causa.
 

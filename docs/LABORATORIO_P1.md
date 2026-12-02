@@ -34,7 +34,7 @@ Los roles de CI dependen de GitHub OIDC con audiencia `sts.amazonaws.com`, el re
 
 ## Development de Cuentos Luna
 
-El endpoint `development` de la skill original apunta a `LunyTalesSK-P1`. SMAPI confirmó que solo cambió el URI de ese manifiesto. Los modelos `es-MX`, `es-US` y `es-ES` conservan la invocación `cuentos luna`. El manifiesto y el ETag de `live`, la función `LunyTalesSK` y la política del bucket de producción conservaron sus valores anteriores. CloudFormation agregó un permiso en P1 para el ID exacto de la skill original. El permiso identifica la skill y Alexa selecciona el endpoint por etapa. El permiso de la skill independiente sigue desplegado con su propio ID. [Etapas de Alexa](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-and-submit-your-skill.html#revise-and-update-your-skill-after-certification)
+El endpoint `development` de la skill original apunta a `LunyTalesSK-P1`. SMAPI confirmó que solo cambió el URI de ese manifiesto. Los modelos `es-MX`, `es-US` y `es-ES` conservan la invocación `cuentos luna`. El manifiesto y el ETag de `live`, la función `LunyTalesSK` y la política del bucket de producción conservaron sus valores anteriores. CloudFormation agregó un permiso en P1 para el ID exacto de la skill original. El permiso identifica la skill y Alexa selecciona el endpoint por etapa. [Etapas de Alexa](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-and-submit-your-skill.html#revise-and-update-your-skill-after-certification)
 
 Una solicitud sintética enviada por SMAPI al Development de la skill original generó una directiva `Play` con firma S3. El rango de 64 bytes devolvió `206`. CloudWatch registró `choice_selected` y `story_started` en P1. El identificador de ese flujo apareció únicamente en el grupo de la candidata durante la prueba. SMAPI también verificó el encadenamiento del cuento y de música, la respuesta final silenciosa y los eventos de ambos botones del widget en Development.
 
@@ -58,16 +58,16 @@ La recuperación exacta del código del laboratorio usa `p1-candidate-ff6d0e3.zi
 
 ### Limpieza tras la validación de Development
 
-Completar las pruebas físicas de reproducción antes de retirar la skill independiente. El trabajo de P2 puede continuar en Development con la evidencia automatizada preservada. La limpieza sigue los [criterios permanentes](DECISIONES_Y_HOJA_DE_RUTA.md#limpieza-de-pruebas-y-recuperación).
+El 2 de diciembre de 2026 se retiró la skill independiente tras validar el audio en el Echo, confirmar el endpoint de la skill original y conservar la reversión numerada de P1. Se guardaron el paquete, el manifiesto, los modelos y las evidencias. La limpieza siguió los [criterios permanentes](DECISIONES_Y_HOJA_DE_RUTA.md#limpieza-de-pruebas-y-recuperación).
 
 | Recurso | Dependencia y acción |
 | --- | --- |
-| `Cuentos Luna P1 Prueba`, su beta y `AlexaLabInvocation` | Son exclusivos de la skill independiente. Tras la validación, respaldar la evidencia relevante, verificar el ID separado, retirar su beta y la skill, y aplicar un change set de `luny-p1-candidate-lab` con `LabSkillId` vacío. El único recurso que debe retirar el change set es `AlexaLabInvocation`. |
+| `Cuentos Luna P1 Prueba`, su beta y `AlexaLabInvocation` | Retirados. SMAPI confirmó que la skill tenía solo Development, que la beta carecía de participantes habilitados y que la skill dejó de existir. El change set de `luny-p1-candidate-lab` quitó únicamente `AlexaLabInvocation`. |
 | `LunyTalesSK-P1`, su grupo de CloudWatch, `AlexaOriginalDevelopmentInvocation` y buckets, objetos, roles, políticas, stacks y workflow de P1 | Development usa la candidata y su catálogo de 11 MP3 privados. El workflow y sus roles controlan publicación, despliegue y comprobaciones del mismo laboratorio. Conservar mientras sigan en uso. |
 | Skill original, su beta, `LunyTalesSK` y recursos de Live | Conservar. Corroborar etapa e ID antes de ejecutar cualquier operación de Alexa o Lambda. |
 | Respaldos, logs y archivos temporales | Conservar copias de recuperación, manifiestos antes y después, hashes y evidencia sanitizada. Revisar los temporales y purgar solo los que ya carezcan de utilidad para reproducir la prueba, recuperar el estado o verificar dependencias. |
 
-Después de la limpieza, comprobar los endpoints de Development y Live, la política efectiva de P1 y el acceso a los MP3 privados. Registrar los recursos retirados y las verificaciones en esta guía.
+La política final de la candidata autoriza el ID de la skill original. Los hashes de la candidata y de su versión `1` de recuperación, la Lambda Live y la política del bucket publicado coincidieron con las referencias previas a la limpieza.
 
 ### Migración futura a Live
 
