@@ -35,7 +35,7 @@ test("cold recovery uses a committed pointer version when the current revision i
   } };
 
   const read = createCatalogReader({ bucket: "test", client });
-  assert.equal((await read()).revision, prior);
+  assert.equal((await read(undefined, "music")).revision, prior);
   assert.deepEqual(calls.filter((call) => call.VersionId).map((call) => call.VersionId), ["corrupt", "previous"]);
   assert.equal((await read(prior)).revision, prior);
 });
@@ -53,10 +53,10 @@ test("a warm reader uses its validated revision and recovers when the pointer re
   } };
 
   const read = createCatalogReader({ bucket: "test", client });
-  assert.equal((await read()).revision, prior);
-  assert.equal((await read()).revision, prior);
+  assert.equal((await read(undefined, "music")).revision, prior);
+  assert.equal((await read(undefined, "music")).revision, prior);
   requestedRevision = latest;
-  assert.equal((await read()).revision, latest);
+  assert.equal((await read(undefined, "music")).revision, latest);
 });
 
 test("an unavailable cold catalog leaves the error visible and a pinned session is never remapped", async () => {
@@ -70,7 +70,7 @@ test("an unavailable cold catalog leaves the error visible and a pinned session 
   } };
 
   const read = createCatalogReader({ bucket: "test", client });
-  await assert.rejects(read(), /NO_RECOVERABLE_CATALOG/);
+  await assert.rejects(read(undefined, "music"), /NO_RECOVERABLE_CATALOG/);
   await assert.rejects(read(prior), /UNREADABLE/);
   assert.equal(historicalReads, 1);
 });

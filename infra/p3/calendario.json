@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "zonaHoraria": "America/Tegucigalpa",
+  "pesoEstacional": 1.5,
+  "temporadas": [
+    { "id": "navidad", "regla": { "tipo": "fija", "inicio": "11-15", "finExclusivo": "01-07" } },
+    { "id": "halloween", "regla": { "tipo": "fija", "inicio": "10-01", "finExclusivo": "11-01" } },
+    { "id": "san-valentin", "regla": { "tipo": "fija", "inicio": "02-01", "finExclusivo": "02-15" } },
+    { "id": "pascua", "regla": { "tipo": "pascua-gregoriana", "inicioDias": -7, "finExclusivoDias": 1 } },
+    { "id": "accion-de-gracias", "regla": { "tipo": "dia-semana-ordinal", "mes": 11, "diaSemana": 4, "ordinal": 4, "inicioDias": -7, "finExclusivoDias": 1 } },
+    { "id": "anio-nuevo", "regla": { "tipo": "fija", "inicio": "12-26", "finExclusivo": "01-08" } }
+  ]
+}

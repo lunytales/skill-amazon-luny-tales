@@ -130,12 +130,16 @@ Resources:
                 Resource: !GetAtt AudioBucket.Arn
                 Condition:
                   StringLike:
-                    s3:prefix: ['publicacion/cuentos/*', 'publicacion/musica/*']
+                    s3:prefix:
+                      - 'publicacion/cuentos/*'
+                      - 'publicacion/musica/*'
+                      - 'publicacion/calendario.json'
               - Effect: Allow
                 Action: s3:GetObjectVersion
                 Resource:
                   - !Sub '${AudioBucket.Arn}/publicacion/cuentos/*'
                   - !Sub '${AudioBucket.Arn}/publicacion/musica/*'
+                  - !Sub '${AudioBucket.Arn}/publicacion/calendario.json'
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject]
                 Resource:
@@ -254,6 +258,9 @@ Resources:
               - Effect: Allow
                 Action: [s3:PutObject, s3:GetObjectVersion]
                 Resource: !Sub '${AudioBucket.Arn}/releases/indexer.zip'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion, s3:PutObject]
+                Resource: !Sub '${AudioBucket.Arn}/publicacion/calendario.json'
               - Effect: Allow
                 Action: [lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:GetPolicy]
                 Resource:

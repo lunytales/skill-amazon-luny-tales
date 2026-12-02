@@ -1,4 +1,5 @@
 import { GetObjectCommand, ListObjectVersionsCommand, S3Client } from "@aws-sdk/client-s3";
+import { compileCalendar, GENERAL } from "./calendar.mjs";
 import { POINTER_KEY, REVISION_PREFIX, REVISION_ID, verifyManifest, verifyPointer } from "./catalog-schema.mjs";
 
 const VISUAL_BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com/visuals/audio";
@@ -9,6 +10,7 @@ export function catalogView(manifest) {
   const stories = [];
   const music = [];
   const byId = new Map();
+  const bySeason = new Map();
   for (const entry of manifest.entradas) {
     if (!entry.activo) continue;
     const { titulo, versionId, portadaKey, duracionMs, sha256 } = entry.activo;
@@ -19,19 +21,31 @@ export function catalogView(manifest) {
     };
     byId.set(asset.id, asset);
     for (const former of entry.idsAnteriores ?? []) byId.set(former, asset);
-    (entry.tipo === "cuento" ? stories : music).push(asset);
+    if (entry.tipo !== "cuento") {
+      music.push(asset);
+      continue;
+    }
+    const season = entry.temporada ?? GENERAL;
+    const group = bySeason.get(season) ?? [];
+    group.push(asset);
+    bySeason.set(season, group);
+    stories.push(asset);
   }
-  return { revision: manifest.revision, stories, music, byId };
+  return {
+    revision: manifest.revision, schemaVersion: manifest.schemaVersion, elegibilidad: manifest.elegibilidad,
+    stories, music, byId, bySeason,
+    calendar: manifest.schemaVersion === 2 ? compileCalendar(manifest.calendario.reglas) : null
+  };
 }
 
 export function createCatalogReader({
   bucket = process.env.AUDIO_BUCKET,
   region = process.env.AUDIO_REGION ?? "us-east-2",
+  requireSeasonal = process.env.CATALOG_SCHEMA_MIN === "2",
   client = new S3Client({ region })
 } = {}) {
   const cache = new Map();
-  let current;
-  let etag;
+  let confirmed;
 
   async function fromRevision(revision, abortSignal) {
     if (!REVISION_ID.test(revision ?? "")) throw new Error("INVALID_CATALOG_REVISION");
@@ -47,7 +61,12 @@ export function createCatalogReader({
     return view;
   }
 
-  async function recoverPublishedCatalog(failedVersion) {
+  function matches(view, pointer) {
+    return view.schemaVersion === pointer.schemaVersion && view.elegibilidad === pointer.elegibilidad;
+  }
+
+  async function recoverPublishedCatalog(failedVersion, currentPointer, forStory) {
+    if (forStory && currentPointer?.schemaVersion !== 2) throw new Error("NO_RECOVERABLE_CATALOG");
     const abortSignal = AbortSignal.timeout(1100);
     const result = await client.send(
       new ListObjectVersionsCommand({ Bucket: bucket, Prefix: POINTER_KEY, MaxKeys: 6 }),
@@ -63,7 +82,9 @@ export function createCatalogReader({
           { abortSignal }
         );
         const pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
-        return await fromRevision(pointer.revision, abortSignal);
+        if (forStory && (pointer.schemaVersion !== 2 || pointer.elegibilidad !== currentPointer.elegibilidad)) continue;
+        const view = await fromRevision(pointer.revision, abortSignal);
+        if (matches(view, pointer)) return view;
       } catch {
         // An unreadable version cannot establish a recoverable published catalog.
       }
@@ -71,22 +92,31 @@ export function createCatalogReader({
     throw new Error("NO_RECOVERABLE_CATALOG");
   }
 
-  return async (revision) => {
+  return async (revision, mode = "story") => {
     if (!bucket) throw new Error("MISSING_CATALOG_BUCKET");
     if (revision) return fromRevision(revision, AbortSignal.timeout(2100));
+
     const abortSignal = AbortSignal.timeout(1000);
+    const forStory = mode !== "music";
+    const cached = confirmed;
     let attemptedVersion;
+    let pointer;
     try {
       const result = await client.send(new GetObjectCommand({
-        Bucket: bucket, Key: POINTER_KEY, ...(etag && { IfNoneMatch: etag })
+        Bucket: bucket, Key: POINTER_KEY, ...(cached?.etag && { IfNoneMatch: cached.etag })
       }), { abortSignal });
       attemptedVersion = result.VersionId;
-      const pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
-      current = await fromRevision(pointer.revision, abortSignal);
-      etag = result.ETag;
-    } catch {
-      if (!current) current = await recoverPublishedCatalog(attemptedVersion);
+      pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
+      if (forStory && requireSeasonal && pointer.schemaVersion !== 2) throw new Error("SEASONAL_CATALOG_REQUIRED");
+      const view = await fromRevision(pointer.revision, abortSignal);
+      if (!matches(view, pointer)) throw new Error("CATALOG_POINTER_MISMATCH");
+      confirmed = { view, etag: result.ETag };
+      return view;
+    } catch (error) {
+      if (cached && (!forStory || !requireSeasonal || cached.view.schemaVersion === 2)
+        && (error.$metadata?.httpStatusCode === 304 || error.name === "NotModified")) return cached.view;
+      if (cached && (!forStory || (pointer?.schemaVersion === 2 && matches(cached.view, pointer)))) return cached.view;
+      return recoverPublishedCatalog(attemptedVersion, pointer, forStory);
     }
-    return current;
   };
 }

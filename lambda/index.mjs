@@ -2,7 +2,7 @@ import { createFlowId, createPlaybackId, emitAnalytics } from "./analytics.mjs";
 
 import { createCatalogReader, SHARED_BACKGROUND_IMAGE } from "./catalog.mjs";
 import { playAudio, enqueueAudio, emptyResponse, stopAudio, audioMetadata } from "./audio-player.mjs";
-import { createSeed, randomItem, seedFromToken, sessionTracks, shuffledTracks } from "./selection.mjs";
+import { createSeed, seedFromToken, selectStory, sessionTracks, shuffledTracks } from "./selection.mjs";
 import { legacyNextTrack, legacyRemainingAfter } from "./legacy-playback.mjs";
 import { decodeToken, encodeToken } from "./playback-session.mjs";
 import { createS3AudioUrlProvider } from "./audio-access.mjs";
@@ -12,7 +12,7 @@ const getS3AudioUrl = (asset) => (s3AudioUrl ??= createS3AudioUrlProvider())(ass
 const readCatalog = createCatalogReader();
 
 export const createHandler = ({
-  getAudioUrl = getS3AudioUrl, getCatalog = readCatalog, legacyRevision = process.env.LEGACY_CATALOG_REVISION
+  getAudioUrl = getS3AudioUrl, getCatalog = readCatalog, legacyRevision = process.env.LEGACY_CATALOG_REVISION, now = () => new Date()
 } = {}) => async (event) => {
   const request = event?.request ?? {};
 
@@ -68,9 +68,9 @@ export const createHandler = ({
     }
   };
 
-  const useCatalog = async (revision) => {
+  const useCatalog = async (revision, mode) => {
     try {
-      return await getCatalog(revision);
+      return await getCatalog(revision, mode);
     } catch {
       emit("catalog_unavailable");
       return null;
@@ -78,11 +78,11 @@ export const createHandler = ({
   };
 
   const start = async (mode, { silent = false, source = "voice", triggerIntent = null } = {}) => {
-    const view = await useCatalog();
+    const view = await useCatalog(undefined, mode);
     if (!view) return emptyResponse();
 
     const seed = createSeed();
-    const first = mode === "story" ? randomItem(view.stories) : shuffledTracks(view.music, seed)[0];
+    const first = mode === "story" ? selectStory(view, now()) : shuffledTracks(view.music, seed)[0];
     if (!first) return emptyResponse();
     const tokenData = {
       v: 2,

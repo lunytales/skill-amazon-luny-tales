@@ -1,16 +1,16 @@
-# Corte de P2 a Live
+# Corte histórico de P2 a Live
 
 El corte P2 se aplicó el 2 de diciembre de 2026 a las 3:04 p. m., hora de Honduras. Conservó el ARN de Alexa de `LunyTalesSK` en Virginia, la invocación «cuentos luna», los modelos es-US, es-MX y es-ES, el widget y su material visual. El indexador, SQS y S3 quedan en Ohio.
 
-## Estado efectivo de producción
+## Estado al cierre de P2
 
-- `LunyTalesSK` en `us-east-1` sirve P2 desde `$LATEST`. La versión numerada **2** conserva el despliegue con SHA-256 de Lambda `0aceMN08grMQCVevJVlGP4zK5jMd5l8LrGGubL7UGy8=`. El ARN publicado y la política de invocación de Alexa se conservaron. La versión **1** sigue disponible para consultar el código P0.
-- El stack `luny-p2-catalog-live` en `us-east-2` opera el bucket privado `luny-tales-live-catalog-089534984729` y el indexador `LunyTalesLiveIndexer`. Su ZIP permanece en `releases/indexer.zip` con `VersionId` `5C0jBZJXwXnAfl2DgIypfbaE5IOgDaRr`. La revisión inicial de Live es `14b95526-1274-4b2b-b689-7b05d4e0a2df` y contiene cuatro cuentos y ocho canciones. El inventario, los metadatos y el SHA-256 de cada MP3 coinciden con la aprobación editorial.
+- `LunyTalesSK` en `us-east-1` sirvió P2 desde `$LATEST`. La versión numerada **2** conserva el despliegue con SHA-256 de Lambda `0aceMN08grMQCVevJVlGP4zK5jMd5l8LrGGubL7UGy8=`. El ARN publicado y la política de invocación de Alexa se conservaron. La versión **1** sigue disponible para consultar el código P0.
+- El stack `luny-p2-catalog-live` en `us-east-2` operaba el bucket privado `luny-tales-live-catalog-089534984729` y el indexador `LunyTalesLiveIndexer`. Su ZIP permanece en `releases/indexer.zip` con `VersionId` `5C0jBZJXwXnAfl2DgIypfbaE5IOgDaRr`. La revisión inicial de Live es `14b95526-1274-4b2b-b689-7b05d4e0a2df` y contiene cuatro cuentos y ocho canciones. El inventario, los metadatos y el SHA-256 de cada MP3 coinciden con la aprobación editorial.
 - S3 denegó 14 lecturas anónimas correspondientes a los 12 MP3, el puntero y el manifiesto. La DLQ quedó vacía. Las 15 comprobaciones de IAM confirmaron los límites de acceso entre entornos y de `PassRole`.
 - SMAPI comprobó el ARN Live, la continuidad de un cuento y una secuencia musical iniciados en P0, el cierre de cuento con canción, la reproducción de ocho pistas distintas, el silencio final y la directiva del widget. Los rangos firmados respondieron `206`, los anónimos `403` y cinco imágenes publicadas respondieron `200`. CloudWatch registró los tres flujos en Live, con cero flujos cruzados hacia Development y cero `playback_failed`, `catalog_unavailable`, timeouts o salidas del runtime en la ventana verificada. La habilitación de la cuenta de pruebas se devolvió a Development.
 - Se verificaron en AWS los ensayos de despliegue y reversión sin escrituras a Lambda y se preservaron los ZIP y el entorno P0 en el respaldo privado. Tras verificar el corte se eliminó el bucket temporal de Virginia con los dos ZIP preparados para el cambio. El ZIP versionado del indexador y los respaldos se conservan para recuperación.
 
-El [PR #4](https://github.com/lunytales/skill-amazon-luny-tales/pull/4) consolidó el estado efectivo sobre `main`. Las etiquetas `p2-live-rc1-2026-12-02` y `p2-live-2026-12-02` identifican la candidata y la publicación. La revisión editorial de origen fue `1861e823-89fb-4cbf-9912-412c082475ff` de Development. El alcance operativo está en [publicación](OPERACION_CATALOGO_P2.md) y [recuperación](RECUPERACION.md).
+El [PR #4](https://github.com/lunytales/skill-amazon-luny-tales/pull/4) consolidó el estado efectivo sobre `main`. Las etiquetas `p2-live-rc1-2026-12-02` y `p2-live-2026-12-02` identifican la candidata y la publicación. La revisión editorial de origen fue `1861e823-89fb-4cbf-9912-412c082475ff` de Development. El alcance operativo está en [publicación](OPERACION_CATALOGO.md) y [recuperación](RECUPERACION.md).
 
 ## Reproducibilidad de la referencia
 
@@ -20,9 +20,9 @@ El ensayo del 2 de diciembre de 2026 encontró 3.439 archivos del ZIP lector y 3
 
 ## Separación y alcance del corte
 
-Live y Development tienen buckets, colas, grupos de logs y roles independientes. El indexador genera cada revisión desde los MP3 del entorno. En Live, la única vía de reproducción de los MP3 del catálogo usa las firmas de S3 del runtime. La indexadora vive en Ohio y Alexa conserva su Lambda en Virginia. [Infraestructura de Live](../infra/live/catalog.yml)
+Live y Development tienen buckets, colas, grupos de logs y roles independientes. El indexador genera cada revisión desde los MP3 del entorno. En ese corte, Live pasó a usar las firmas de S3 del runtime. La indexadora vive en Ohio y Alexa conserva su Lambda en Virginia. [Infraestructura de Live](../infra/live/catalog.yml)
 
-La actualización operó sobre el backend AWS ya certificado. El manifiesto de Alexa, los modelos, la ficha y el widget conservaron su configuración. La prueba del widget verificó su evento y directiva mediante SMAPI. [Etapas de prueba de Alexa](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-your-skill.html) · [Certificación de skills de Alexa](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-and-submit-your-skill.html)
+En ese corte, la actualización operó sobre el backend AWS ya certificado. El manifiesto de Alexa, los modelos, la ficha y el widget conservaron su configuración. La prueba del widget verificó su evento y directiva mediante SMAPI. [Etapas de prueba de Alexa](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-your-skill.html) · [Certificación de skills de Alexa](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-and-submit-your-skill.html)
 
 El propietario aprobó usar el AWS MCP existente para el corte y el cierre. MFA de root permanece activo y la cuenta tiene cero claves de acceso de root. La identidad operativa queda [pendiente de validación en una sesión real](OPERACION_AWS_P0_1.md).
 
