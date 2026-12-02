@@ -1,12 +1,27 @@
 # Corte de P2 a Live
 
-Preparación del 2 de diciembre de 2026. La candidata mantiene el ARN de Alexa de `LunyTalesSK` en Virginia, la invocación «cuentos luna», los modelos es-US, es-MX y es-ES, el widget y su material visual. El indexador, SQS y S3 quedan en Ohio. La preparación termina antes de crear o modificar recursos de producción.
+El corte P2 se aplicó el 2 de diciembre de 2026 a las 3:04 p. m., hora de Honduras. Conservó el ARN de Alexa de `LunyTalesSK` en Virginia, la invocación «cuentos luna», los modelos es-US, es-MX y es-ES, el widget y su material visual. El indexador, SQS y S3 quedan en Ohio.
+
+## Estado efectivo de producción
+
+- `LunyTalesSK` en `us-east-1` sirve P2 desde `$LATEST`. La versión numerada **2** conserva el despliegue con SHA-256 de Lambda `0aceMN08grMQCVevJVlGP4zK5jMd5l8LrGGubL7UGy8=`. El ARN publicado y la política de invocación de Alexa se conservaron. La versión **1** sigue disponible para recuperar el código P0.
+- El stack `luny-p2-catalog-live` en `us-east-2` opera el bucket privado `luny-tales-live-catalog-089534984729` y el indexador `LunyTalesLiveIndexer`. Su ZIP permanece en `releases/indexer.zip` con `VersionId` `5C0jBZJXwXnAfl2DgIypfbaE5IOgDaRr`. La revisión inicial de Live es `14b95526-1274-4b2b-b689-7b05d4e0a2df` y contiene cuatro cuentos y ocho canciones. El inventario, los metadatos y el SHA-256 de cada MP3 coinciden con la aprobación editorial.
+- S3 denegó 14 lecturas anónimas correspondientes a los 12 MP3, el puntero y el manifiesto. La DLQ quedó vacía. Las 15 comprobaciones de IAM confirmaron los límites de acceso entre entornos y de `PassRole`.
+- SMAPI comprobó el ARN Live, la continuidad de un cuento y una secuencia musical iniciados en P0, el cierre de cuento con canción, la reproducción de ocho pistas distintas, el silencio final y la directiva del widget. Los rangos firmados respondieron `206`, los anónimos `403` y cinco imágenes publicadas respondieron `200`. CloudWatch registró los tres flujos en Live, con cero flujos cruzados hacia Development y cero `playback_failed`, `catalog_unavailable`, timeouts o salidas del runtime en la ventana verificada. La habilitación de la cuenta de pruebas se devolvió a Development.
+- Se verificaron en AWS los ensayos de despliegue y reversión sin escrituras a Lambda y se preservaron los ZIP y el entorno P0 en el respaldo privado. Tras verificar el corte se eliminó el bucket temporal de Virginia con los dos ZIP preparados para el cambio. El ZIP versionado del indexador y los respaldos se conservan para recuperación.
+- El retiro de acceso público a los MP3 originales de `luma-tales-audio` depende de la ventana de estabilidad y del drenaje de sesiones legadas. El control acotado mediante SMAPI demuestra compatibilidad de tokens y descarga, con las limitaciones de una prueba sintética para pausas reales en Echo.
 
 ## Referencia de la candidata
 
 - Git identifica la preparación con `p2-live-rc1-2026-12-02`. El historial de P1 y P2 queda en la rama de preparación, con origen en el [PR #3](https://github.com/lunytales/skill-amazon-luny-tales/pull/3).
 - El respaldo privado `2026-12-02-P2-Live` conserva el ZIP candidato, el ZIP aprobado del indexador, los 12 MP3, el inventario y el ZIP exacto de `LunyTalesSK:1` con su configuración. Cada archivo tiene una suma SHA-256. El respaldo P0 conserva aparte el paquete de Alexa, los modelos y la política de S3.
 - El catálogo editorial de partida es la revisión `1861e823-89fb-4cbf-9912-412c082475ff` de Development. Contiene los tres cuentos históricos, «Un regalo de otro mundo» y las ocho canciones aprobadas. Los 12 archivos archivados coinciden con el tamaño y SHA-256 de sus entradas. Los hashes y versiones S3 concretos quedan en el inventario privado.
+
+## Reproducibilidad de la referencia
+
+En un clon limpio, hacer checkout de `p2-live-rc1-2026-12-02`. Con Node.js 22 o posterior, ejecutar `npm ci --prefix lambda --ignore-scripts`, `npm ci --prefix lambda/indexer --ignore-scripts` y `npm test --prefix lambda`. El lector se empaqueta desde `lambda/` con los archivos `*.mjs`, `package.json`, `package-lock.json` y `node_modules/`. El indexador se empaqueta desde el mismo directorio con `catalog-schema.mjs`, `indexer/*.mjs`, `indexer/seed.json` e `indexer/node_modules/`.
+
+El ensayo del 2 de diciembre de 2026 encontró 3.439 archivos del ZIP lector y 3.832 del indexador con exactamente los mismos nombres y bytes que el clon limpio. Pasaron las 15 pruebas. Los ZIP aprobados se conservan con sus hashes de archivo para reproducir el paquete exacto utilizado en AWS, incluidos los metadatos del contenedor ZIP.
 
 ## Infraestructura y permisos
 
@@ -16,7 +31,7 @@ La [plantilla de CloudFormation](../infra/live/catalog.yml) define bloqueo públ
 
 La plantilla separa el rol del indexador, el rol de ejecución de Alexa que lee y firma, el rol de publicación y el rol de release. El rol de release solo puede pasar a Lambda el rol nuevo o el rol exacto requerido para restaurar P0. La administración de CloudFormation e IAM corresponde a una identidad de aprovisionamiento separada. GitHub OIDC sigue limitado a Development. La plantilla de Live carece de integración con GitHub Actions.
 
-El MCP original sigue reservado para el arranque privilegiado y recuperación. IAM confirmó la configuración de MFA y cero claves de acceso de `lunytales-ops`. La [validación operativa](OPERACION_AWS_P0_1.md) exige además una sesión temporal de esa identidad. Antes del corte, validar con la identidad dedicada una sesión temporal con MFA, su ARN por STS, la asunción de los roles previstos y denegaciones de acceso cruzado, ampliación IAM y `PassRole` fuera de alcance. El parámetro `OperatorPrincipalArn` debe apuntar a esa identidad del proyecto. El alta mediante OAuth IAM o SigV4 se valida por separado. Root queda reservado para recuperación y arranque privilegiado.
+El propietario autorizó usar la conexión AWS MCP existente para este corte con root. MFA de root siguió habilitado y root conserva cero claves de acceso. Las políticas de servicio y los roles de mínimo privilegio se conservaron. `OperatorPrincipalArn` apunta a `lunytales-ops`, cuyo MFA y ausencia de claves están confirmados. Su [validación operativa](OPERACION_AWS_P0_1.md) queda pendiente de verificar en STS una sesión temporal y la asunción del rol con MFA.
 
 ## Secuencia después de autorizar el corte
 
@@ -30,7 +45,7 @@ El MCP original sigue reservado para el arranque privilegiado y recuperación. I
 
 La candidata reconoce los tokens de P0. Para un cuento iniciado antes del corte encadena la canción que P0 había asociado. Para música conserva la pista, el índice y el tiempo restante que llevaba el token. Firma las nuevas descargas de esa secuencia a partir de la revisión inicial de Live y emite tokens que el ZIP antiguo todavía puede interpretar. Las sesiones nuevas usan el catálogo dinámico, la canción aleatoria posterior al cuento y la playlist completa sin repetición. Los dos caminos cierran en silencio. Las URLs públicas ya emitidas continúan sirviendo desde el bucket legado durante el corte. Esto también cubre una pista ya encolada que Alexa todavía tenga que descargar.
 
-**Ensayo comprobado.** Se ejecutaron localmente el ZIP real de P0 versión 1 y el ZIP de la candidata con los 12 registros aprobados. Un cuento y una sesión de música iniciados en P0 siguieron tras el cambio. El ZIP P0 retomó los tokens legados tras simular el rollback. AWS aún tiene que ejecutar la transición autorizada. Volver de emergencia a P0 puede interrumpir sesiones nuevas de P2, ya que P0 desconoce sus tokens de revisión.
+**Ensayo comprobado.** Se ejecutaron localmente el ZIP real de P0 versión 1 y el ZIP de la candidata con los 12 registros aprobados. Un cuento y una sesión de música iniciados en P0 siguieron tras el cambio. El ZIP P0 retomó los tokens legados tras simular el rollback. El corte en AWS repitió con SMAPI la continuación de los dos tokens P0 antes de dar el despliegue por válido. Volver de emergencia a P0 puede interrumpir sesiones nuevas de P2, ya que P0 desconoce sus tokens de revisión.
 
 **Problema acotado al catálogo.** Conservar el runtime. Guardar el puntero actual, verificar la revisión conocida y sus MP3, y recuperar el puntero con una escritura condicional por ETag en una ventana sin escritores concurrentes. Conservar también la revisión inicial fijada para P0. Retomar indexación tras comprobar el catálogo y revisar la DLQ. Las sesiones P2 con revisiones anteriores conservan sus manifiestos y versiones.
 

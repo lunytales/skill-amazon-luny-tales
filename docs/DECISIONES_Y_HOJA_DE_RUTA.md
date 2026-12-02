@@ -30,9 +30,9 @@ El contrato debe permitir publicar con un solo archivo, sin editar el código, e
 | --- | --- |
 | P0 | Consolidar en Git lo publicado, respaldar recursos y configuración y probar la recuperación. |
 | P1 | Probar entrega temporal, proteger los MP3 y observar fallos de reproducción. Las firmas de S3 se evaluarán primero. CloudFront con OAC y URLs firmadas sigue como alternativa. |
-| P2 | Incorporar MP3 válidos mediante un catálogo independiente de la skill y aplicar el comportamiento objetivo. El diseño para Development se describe en el [contrato técnico de P2](CONTRATO_CATALOGO_P2.md). |
+| P2 | Incorporar MP3 válidos mediante un catálogo independiente de la skill y aplicar el comportamiento objetivo. El [contrato técnico de P2](CONTRATO_CATALOGO_P2.md) define el catálogo. El corte a Live quedó aplicado el 2 de diciembre de 2026. [Estado y reversión](CORTE_P2_LIVE.md) |
 
-El diseño conserva Lambda de Alexa en `us-east-1` y S3 en `us-east-2`. Una eventual indexadora en Ohio es independiente. Cualquier cambio de región requiere justificación y validación específicas.
+El diseño conserva Lambda de Alexa en `us-east-1` y S3 en `us-east-2`. El indexador del catálogo opera en Ohio como una Lambda independiente. Cualquier cambio de región requiere justificación y validación específicas.
 
 Diseñar con mínimo privilegio, costos bajos e infraestructura como código proporcional. Mantener separadas las responsabilidades de publicación, selección y reproducción. La arquitectura podrá admitir nuevas reglas de selección cuando exista necesidad de producto.
 
