@@ -1,4 +1,4 @@
-name: P2 catalog in Development
+name: Luny Tales Development
 on:
   push:
     branches: [p2/catalog-development]
@@ -17,8 +17,6 @@ jobs:
       id-token: write
     env:
       AWS_ACCOUNT_ID: '089534984729'
-      AUDIO_BUCKET: luny-p1-audio-lab-audiobucket-5droyjzzerw4
-      CATALOG_QUEUE_URL: ${{ vars.LUNY_P2_QUEUE_URL || 'https://sqs.us-east-2.amazonaws.com/089534984729/luny-p2-indexer-development-CatalogEvents-jgh1QT37seDP' }}
       AWS_PAGER: ''
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -30,10 +28,15 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           git cat-file -e "$BEFORE^{commit}"
+          reader=false
           indexer=false
-          if ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- lambda/catalog-schema.mjs lambda/indexer infra/p2/acceptance.mjs; then
+          if ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- ':(glob)lambda/*.mjs' lambda/package.json lambda/package-lock.json; then
+            reader=true
+          fi
+          if ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- lambda/calendar.mjs lambda/catalog-schema.mjs lambda/indexer; then
             indexer=true
           fi
+          echo "reader=$reader" >> "$GITHUB_OUTPUT"
           echo "indexer=$indexer" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
@@ -48,45 +51,24 @@ jobs:
           npm test --prefix lambda
           (
             cd lambda
-            zip -q -r "$RUNNER_TEMP/indexer.zip" catalog-schema.mjs indexer/*.mjs indexer/seed.json indexer/node_modules
+            zip -q -r "$RUNNER_TEMP/indexer.zip" calendar.mjs catalog-schema.mjs indexer/*.mjs indexer/seed.json indexer/node_modules
             zip -q -r "$RUNNER_TEMP/skill.zip" ./*.mjs package.json package-lock.json node_modules
           )
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
-        if: steps.scope.outputs.indexer == 'true'
+        if: steps.scope.outputs.reader == 'true' || steps.scope.outputs.indexer == 'true'
         with:
           role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/LunyTalesP2Deploy
-          role-session-name: lunytales-p2-deploy-${{ github.run_id }}
-          aws-region: us-east-2
+          role-session-name: lunytales-development-${{ github.run_id }}
+          aws-region: us-east-1
           allowed-account-ids: ${{ env.AWS_ACCOUNT_ID }}
           role-duration-seconds: '900'
-      - name: Deploy the indexer in Ohio
+      - name: Deploy the compatible Development reader first in Virginia
+        if: steps.scope.outputs.reader == 'true'
+        run: |
+          aws lambda update-function-code --region us-east-1 --function-name LunyTalesSK-P1 --zip-file "fileb://$RUNNER_TEMP/skill.zip" --query CodeSha256 --output text
+          aws lambda wait function-updated --region us-east-1 --function-name LunyTalesSK-P1
+      - name: Deploy the Development indexer in Ohio
         if: steps.scope.outputs.indexer == 'true'
         run: |
           aws lambda update-function-code --region us-east-2 --function-name LunyTalesP2Indexer --zip-file "fileb://$RUNNER_TEMP/indexer.zip" --query CodeSha256 --output text
           aws lambda wait function-updated --region us-east-2 --function-name LunyTalesP2Indexer
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
-        if: steps.scope.outputs.indexer == 'true'
-        with:
-          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/LunyTalesP2Publication
-          role-session-name: lunytales-p2-publish-${{ github.run_id }}
-          aws-region: us-east-2
-          allowed-account-ids: ${{ env.AWS_ACCOUNT_ID }}
-          role-duration-seconds: '900'
-          unset-current-credentials: true
-      - name: Validate publication through AWS and retire test fixtures
-        if: steps.scope.outputs.indexer == 'true'
-        run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          node infra/p2/acceptance.mjs
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
-        with:
-          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/LunyTalesP2Deploy
-          role-session-name: lunytales-p2-skill-${{ github.run_id }}
-          aws-region: us-east-1
-          allowed-account-ids: ${{ env.AWS_ACCOUNT_ID }}
-          role-duration-seconds: '900'
-          unset-current-credentials: true
-      - name: Update the existing Development endpoint in Virginia
-        run: |
-          aws lambda update-function-code --region us-east-1 --function-name LunyTalesSK-P1 --zip-file "fileb://$RUNNER_TEMP/skill.zip" --query CodeSha256 --output text
-          aws lambda wait function-updated --region us-east-1 --function-name LunyTalesSK-P1

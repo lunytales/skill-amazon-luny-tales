@@ -3,6 +3,10 @@ Description: Luny Tales Development Alexa Lambda in us-east-1
 Parameters:
   AudioBucket:
     Type: String
+  CatalogSchemaMinimum:
+    Type: String
+    AllowedValues: ['1', '2']
+    Default: '1'
   LabSkillId:
     Type: String
     Default: ''
@@ -75,6 +79,7 @@ Resources:
           AUDIO_PREFIX: audio/
           AUDIO_REGION: us-east-2
           AUDIO_URL_TTL_SECONDS: '3600'
+          CATALOG_SCHEMA_MIN: !Ref CatalogSchemaMinimum
           ANALYTICS_MODE: cheap
           SKILL_STAGE: p1-candidate
       Code:

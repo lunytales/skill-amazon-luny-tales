@@ -1,5 +1,7 @@
 # Operación editorial de P2
 
+Las carpetas estacionales de Development se describen en [Operación P3](OPERACION_TEMPORADAS_P3.md). Las claves planas de P2 siguen siendo compatibles durante la transición.
+
 Google Drive es la fuente editorial. El proyecto Luma conserva los guiones, editables, másteres y exportaciones aprobadas. En Drive se verificó la carpeta de editables y el guion de «Un regalo de otro mundo». El registro editorial de cada entrega debe identificar la revisión del archivo de Drive, el título, el entorno, la clave S3 y el SHA-256 del MP3 aprobado. Se puede descargar o transferir desde Drive con los permisos del proyecto. El procedimiento funciona con cualquier carpeta local de trabajo.
 
 GitHub mantiene el código, CloudFormation y estos procedimientos. Para reproducir lo publicado, la fuente del audio y sus metadatos efectivos es la versión aceptada en el catálogo S3 del entorno. Los respaldos técnicos tienen su propio [procedimiento de recuperación](RECUPERACION.md).
