@@ -45,8 +45,15 @@ Resources:
                   - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/actual.json'
                   - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/revisiones/*.json'
               - Effect: Allow
+                Action: s3:ListBucketVersions
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}'
+                Condition:
+                  StringEquals:
+                    s3:prefix: catalogo/v1/actual.json
+              - Effect: Allow
                 Action: s3:GetObjectVersion
                 Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/catalogo/v1/actual.json'
                   - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/cuentos/*'
                   - !Sub 'arn:${AWS::Partition}:s3:::${AudioBucket}/publicacion/musica/*'
               - Effect: Allow

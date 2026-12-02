@@ -1,4 +1,4 @@
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, ListObjectVersionsCommand, S3Client } from "@aws-sdk/client-s3";
 import { POINTER_KEY, REVISION_PREFIX, REVISION_ID, verifyManifest, verifyPointer } from "./catalog-schema.mjs";
 
 const VISUAL_BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com/visuals/audio";
@@ -33,10 +33,13 @@ export function createCatalogReader({
   let current;
   let etag;
 
-  async function fromRevision(revision) {
+  async function fromRevision(revision, abortSignal) {
     if (!REVISION_ID.test(revision ?? "")) throw new Error("INVALID_CATALOG_REVISION");
     if (cache.has(revision)) return cache.get(revision);
-    const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${REVISION_PREFIX}${revision}.json` }));
+    const result = await client.send(
+      new GetObjectCommand({ Bucket: bucket, Key: `${REVISION_PREFIX}${revision}.json` }),
+      { abortSignal }
+    );
     const manifest = verifyManifest(JSON.parse(await result.Body.transformToString()), revision);
     const view = catalogView(manifest);
     cache.set(revision, view);
@@ -44,20 +47,46 @@ export function createCatalogReader({
     return view;
   }
 
+  async function recoverPublishedCatalog(failedVersion) {
+    const abortSignal = AbortSignal.timeout(1100);
+    const result = await client.send(
+      new ListObjectVersionsCommand({ Bucket: bucket, Prefix: POINTER_KEY, MaxKeys: 6 }),
+      { abortSignal }
+    );
+
+    for (const version of result.Versions ?? []) {
+      if (abortSignal.aborted) break;
+      if (version.Key !== POINTER_KEY || !version.VersionId || version.VersionId === failedVersion) continue;
+      try {
+        const result = await client.send(
+          new GetObjectCommand({ Bucket: bucket, Key: POINTER_KEY, VersionId: version.VersionId }),
+          { abortSignal }
+        );
+        const pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
+        return await fromRevision(pointer.revision, abortSignal);
+      } catch {
+        // An unreadable version cannot establish a recoverable published catalog.
+      }
+    }
+    throw new Error("NO_RECOVERABLE_CATALOG");
+  }
+
   return async (revision) => {
     if (!bucket) throw new Error("MISSING_CATALOG_BUCKET");
-    if (revision) return fromRevision(revision);
+    if (revision) return fromRevision(revision, AbortSignal.timeout(2100));
+    const abortSignal = AbortSignal.timeout(1000);
+    let attemptedVersion;
     try {
       const result = await client.send(new GetObjectCommand({
         Bucket: bucket, Key: POINTER_KEY, ...(etag && { IfNoneMatch: etag })
-      }));
+      }), { abortSignal });
+      attemptedVersion = result.VersionId;
       const pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
-      current = await fromRevision(pointer.revision);
+      current = await fromRevision(pointer.revision, abortSignal);
       etag = result.ETag;
-      return current;
-    } catch (error) {
-      if (current) return current;
-      throw error;
+    } catch {
+      if (!current) current = await recoverPublishedCatalog(attemptedVersion);
     }
+    return current;
   };
 }
