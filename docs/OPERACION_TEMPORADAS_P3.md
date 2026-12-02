@@ -10,7 +10,9 @@ El manifiesto muestra el estado del MP3 en `observado` y la versión validada en
 
 ## Calendario
 
-Las ventanas se interpretan en la zona editorial `America/Tegucigalpa`, desde la medianoche de inicio hasta la medianoche del `finExclusivo`. El [calendario inicial](../infra/p3/calendario.json) contiene Navidad del 15 de noviembre al 6 de enero, Halloween durante octubre, San Valentín del 1 al 14 de febrero, Pascua de Domingo de Ramos a Domingo de Pascua, Acción de Gracias desde siete días antes hasta el cuarto jueves de noviembre y Año Nuevo del 26 de diciembre al 7 de enero. Las fechas finales descritas están incluidas. La selección combina todos los cuentos elegibles y da el mismo peso a cada ID, incluso con ventanas simultáneas.
+Las ventanas se interpretan en la zona editorial `America/Tegucigalpa`, desde la medianoche de inicio hasta la medianoche del `finExclusivo`. El [calendario inicial](../infra/p3/calendario.json) contiene Navidad del 15 de noviembre al 6 de enero, Halloween durante octubre, San Valentín del 1 al 14 de febrero, Pascua de Domingo de Ramos a Domingo de Pascua, Acción de Gracias desde siete días antes hasta el cuarto jueves de noviembre y Año Nuevo del 26 de diciembre al 7 de enero. Las fechas finales descritas están incluidas. La selección combina todos los cuentos elegibles. Cada ID general tiene peso 1 y cada ID estacional elegible usa `pesoEstacional`, inicialmente 1,5. Cada cuento recibe un solo peso, incluso si varias temporadas coinciden. Las carpetas vacías quedan fuera del cómputo. Un cuento fuera de su ventana queda fuera del sorteo.
+
+`pesoEstacional` es un número JSON finito y positivo configurado en el nivel raíz del calendario. Si un calendario histórico omite el campo, el lector usa 1,5. Una edición inválida conserva la última configuración válida. Con tres cuentos generales y un navideño elegible, los generales suman 3 de 4,5 (66,7 %) y el navideño 1,5 de 4,5 (33,3 %). La proporción de tres generales por cada estacional es una recomendación editorial. El sistema admite cualquier distribución del catálogo.
 
 | Regla | Campos y significado |
 | --- | --- |

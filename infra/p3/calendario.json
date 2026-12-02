@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "zonaHoraria": "America/Tegucigalpa",
+  "pesoEstacional": 1.5,
   "temporadas": [
     { "id": "navidad", "regla": { "tipo": "fija", "inicio": "11-15", "finExclusivo": "01-07" } },
     { "id": "halloween", "regla": { "tipo": "fija", "inicio": "10-01", "finExclusivo": "11-01" } },

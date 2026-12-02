@@ -75,6 +75,8 @@ export const validSeason = (id) => typeof id === "string" && id.length <= 63 && 
 export function compileCalendar(calendar) {
   if (calendar?.schemaVersion !== 1 || typeof calendar.zonaHoraria !== "string"
     || !Array.isArray(calendar.temporadas)) return fail();
+  const { pesoEstacional = 1.5 } = calendar;
+  if (!Number.isFinite(pesoEstacional) || pesoEstacional <= 0) return fail();
   let format;
   try {
     // Explicit civil dates keep day offsets independent of DST and the runtime time zone.
@@ -90,6 +92,7 @@ export function compileCalendar(calendar) {
     seasons.set(item.id, compileWindow(item.regla));
   }
   return {
+    pesoEstacional,
     has: (id) => id === GENERAL || seasons.has(id),
     activeAt(instant) {
       const parts = Object.fromEntries(format.formatToParts(instant).map(({ type, value }) => [type, Number(value)]));
