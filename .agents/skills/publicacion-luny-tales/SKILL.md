@@ -5,7 +5,7 @@ description: Opera el catálogo editorial de audiocuentos y música de Luny Tale
 
 # Publicación Luny Tales
 
-Trabaja con el [repositorio oficial](https://github.com/lunytales/skill-amazon-luny-tales) y el [manual editorial vigente](../../../docs/OPERACION_CATALOGO.md). Si no tienes el clon, consulta esos documentos en `main` mediante GitHub o un clon autorizado. El manifiesto S3 del entorno confirma qué está publicado y qué calendario se aplica. [Contrato técnico](../../../docs/CONTRATO_CATALOGO.md)
+Trabaja con el [repositorio oficial](https://github.com/lunytales/skill-amazon-luny-tales) y el [manual editorial vigente](https://github.com/lunytales/skill-amazon-luny-tales/blob/main/docs/OPERACION_CATALOGO.md). Consulta estos enlaces desde cualquier espacio de trabajo. Para ejecutar los validadores del proyecto, usa un clon autorizado del repositorio oficial y retíralo si era temporal. El manifiesto S3 del entorno confirma qué está publicado y qué calendario se aplica. [Contrato técnico](https://github.com/lunytales/skill-amazon-luny-tales/blob/main/docs/CONTRATO_CATALOGO.md)
 
 ## Antes de actuar
 
@@ -26,4 +26,4 @@ Trabaja con el [repositorio oficial](https://github.com/lunytales/skill-amazon-l
 | «Muéstrame el catálogo» | Consultar y distinguir publicación y elegibilidad usando el calendario efectivo. |
 | «Crea una nueva temporada» | Agregar una regla al calendario del entorno. Si sus fechas o recurrencia son ambiguas, pedir solo lo que falta. |
 
-La operación editorial usa los objetos, permisos y funciones existentes. Quedan fuera del alcance los cambios de código, IAM, políticas S3, despliegues, infraestructura y ediciones directas del puntero o manifiesto. La recuperación de infraestructura se deriva al [procedimiento de recuperación](../../../docs/RECUPERACION.md). Mantén los contenidos privados. Conserva contraseñas, credenciales y URLs firmadas fuera de archivos operativos, evidencias y respuestas.
+La operación editorial usa los objetos, permisos y funciones existentes. Quedan fuera del alcance los cambios de código, IAM, políticas S3, despliegues, infraestructura y ediciones directas del puntero o manifiesto. La recuperación de infraestructura se deriva al [procedimiento de recuperación](https://github.com/lunytales/skill-amazon-luny-tales/blob/main/docs/RECUPERACION.md). Mantén los contenidos privados. Conserva contraseñas, credenciales y URLs firmadas fuera de archivos operativos, evidencias y respuestas.
