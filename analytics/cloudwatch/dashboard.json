@@ -1,0 +1,90 @@
+{
+  "start": "-PT72H",
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 2,
+      "properties": {
+        "markdown": "# Cuentos Luna · Actividad en Live\nUTC · 72 horas · Actualización manual"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 2,
+      "width": 24,
+      "height": 5,
+      "properties": {
+        "region": "us-east-1",
+        "title": "Preferencias de escucha · elecciones por canal",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/LunyTalesSK' | fields @message\n| filter @message like /ANALYTICS_EVENT/\n| parse @message /\"eventName\":\"(?<evento>[^\"]+)\"/\n| parse @message /\"source\"\\s*:\\s*\"(?<fuente>[^\"]+)\"/\n| parse @message /\"choice\"\\s*:\\s*\"(?<eleccion>[^\"]+)\"/\n| filter evento = \"choice_selected\"\n| fields coalesce(fuente, \"\") as origen, coalesce(eleccion, \"\") as opcion\n| stats count(*) as Elecciones,\n        sum(if(opcion = \"story\", 1, 0)) as Cuentos,\n        sum(if(opcion = \"music\", 1, 0)) as `Música`,\n        sum(if(opcion = \"unknown\", 1, 0)) as `No reconocidas`,\n        sum(if(opcion in [\"story\", \"music\", \"unknown\"], 0, 1)) as `Opción sin clasificar`,\n        sum(if(origen = \"voice\", 1, 0)) as Voz,\n        sum(if(origen = \"widget\", 1, 0)) as Widget,\n        sum(if(origen in [\"voice\", \"widget\"], 0, 1)) as `Canal sin clasificar`\n| fields Cuentos + `Música` as reconocidas\n| fields if(reconocidas > 0, round(100.0 * Cuentos / reconocidas, 2), \"N/A\") as `Cuentos (%)`,\n         if(reconocidas > 0, round(100.0 * `Música` / reconocidas, 2), \"N/A\") as `Música (%)`\n| display Elecciones, Cuentos, `Cuentos (%)`, `Música`, `Música (%)`, `No reconocidas`, `Opción sin clasificar`, Voz, Widget, `Canal sin clasificar`"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 7,
+      "width": 24,
+      "height": 5,
+      "properties": {
+        "region": "us-east-1",
+        "title": "Experiencia narrativa · de la elección a la canción",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/LunyTalesSK' | fields @message\n| filter @message like /ANALYTICS_EVENT/\n| parse @message /\"eventName\":\"(?<evento>[^\"]+)\"/\n| parse @message /\"flowId\":\"(?<flujo>[^\"]+)\"/\n| parse @message /\"choice\"\\s*:\\s*\"(?<eleccion>[^\"]+)\"/\n| filter (evento = \"choice_selected\" and eleccion = \"story\")\n      or (ispresent(flujo) and evento in [\"story_started\", \"story_completed\", \"story_song_playback_started\"])\n| fields if(evento = \"choice_selected\", \"elecciones\", flujo) as grupo\n| stats sum(if(evento = \"choice_selected\", 1, 0)) as solicitudes,\n        max(if(evento = \"story_started\", 1, 0)) as inicio,\n        max(if(evento = \"story_completed\", 1, 0)) as fin,\n        max(if(evento = \"story_song_playback_started\", 1, 0)) as cancion\n  by grupo\n| stats sum(solicitudes) as `Solicitados`, sum(inicio) as `Iniciados`,\n        sum(inicio * fin) as `Completados`, sum(inicio * fin * cancion) as `Siguieron con canción`\n| fields if(`Iniciados` > 0, round(100.0 * `Completados` / `Iniciados`, 2), \"N/A\") as `Finalización (%)`,\n         if(`Completados` > 0, round(100.0 * `Siguieron con canción` / `Completados`, 2), \"N/A\") as `Continuidad (%)`\n| display `Solicitados`, `Iniciados`, `Completados`, `Finalización (%)`, `Siguieron con canción`, `Continuidad (%)`"
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 12,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "region": "us-east-1",
+        "title": "Rendimiento individual · cuentos con inicio observado",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/LunyTalesSK' | fields @timestamp, @message\n| filter @message like /ANALYTICS_EVENT/\n| parse @message /\"eventName\":\"(?<nombreEvento>[^\"]+)\"/\n| parse @message /\"storyId\":\"(?<idOriginal>[^\"]+)\"/\n| parse @message /\"flowId\":\"(?<flujoId>[^\"]+)\"/\n| filter ispresent(idOriginal) and ispresent(flujoId)\n| filter nombreEvento in [\"story_started\", \"story_completed\"]\n| fields if(idOriginal = \"cuento-dos\", \"cuento-5c129036588c7358b0d56e1090386f92657c19e47e01d55d768553cb08cb8237\", if(idOriginal = \"cuento-tres\", \"cuento-75e98e74f472a9286b3d120e0cac2c7d08e19c985dae6a3626e138cc3fafd553\", if(idOriginal = \"cuento-uno\", \"cuento-446671e7d383e48d6497e2a77825afb288cd4c552ffd355661086576654158cf\", idOriginal))) as cuentoId\n| stats\n    max(if(nombreEvento=\"story_started\", 1, 0)) as inicio,\n    max(if(nombreEvento=\"story_completed\", 1, 0)) as finalizado\n  by flujoId, cuentoId\n| filter inicio = 1\n| stats\n    sum(inicio) as `Se inicio`,\n    sum(finalizado) as `Se termino`,\n    round((sum(finalizado) * 100.0) / sum(inicio), 2) as `% que llego al final`\n  by cuentoId\n| sort `% que llego al final` desc\n| fields if(cuentoId = \"cuento-446671e7d383e48d6497e2a77825afb288cd4c552ffd355661086576654158cf\", \"¿Quién vive en la cueva?\", if(cuentoId = \"cuento-5c129036588c7358b0d56e1090386f92657c19e47e01d55d768553cb08cb8237\", \"Donde florecen los deseos\", if(cuentoId = \"cuento-75e98e74f472a9286b3d120e0cac2c7d08e19c985dae6a3626e138cc3fafd553\", \"Lira y la lluvia de risas\", if(cuentoId = \"cuento-82acf1b7cb14ce156f9e4ed7b01a0e90aaa8b71e611cba8ee29ac262840b5d7d\", \"Un regalo de otro mundo\", concat(\"Título pendiente · \", if(strlen(cuentoId) > 8, substr(cuentoId, strlen(cuentoId) - 8, 8), cuentoId)))))) as Cuento\n| fields `Se inicio` as Iniciados, `Se termino` as Completados, `% que llego al final` as `Finalización (%)`\n| display Cuento, Iniciados, Completados, `Finalización (%)`"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 18,
+      "width": 24,
+      "height": 3,
+      "properties": {
+        "markdown": "**Inventario de referencia** · revisión `f91a66b9-64d3-4cac-ad4c-54a5f897d99e`\n\nDonde florecen los deseos (generales) · Lira y la lluvia de risas (generales) · Un regalo de otro mundo (navidad) · ¿Quién vive en la cueva? (generales)\n\nPara contrastar los cuentos con cero inicios y consultar su temporada vigente, cruzar q02 con el manifiesto actual mediante el exportador del repositorio."
+      }
+    },
+    {
+      "type": "log",
+      "x": 0,
+      "y": 21,
+      "width": 10,
+      "height": 6,
+      "properties": {
+        "region": "us-east-1",
+        "title": "Experiencia musical · playlists",
+        "view": "bar",
+        "query": "SOURCE '/aws/lambda/LunyTalesSK' | fields @message\n| filter @message like /ANALYTICS_EVENT/\n| parse @message /\"eventName\":\"(?<evento>[^\"]+)\"/\n| parse @message /\"flowId\":\"(?<flujo>[^\"]+)\"/\n| filter ispresent(flujo) and evento in [\"music_track_playback_started\", \"music_flow_completed\"]\n| stats max(if(evento = \"music_track_playback_started\", 1, 0)) as inicio,\n        max(if(evento = \"music_flow_completed\", 1, 0)) as fin\n  by flujo\n| filter inicio = 1\n| fields \"Playlists\" as Flujo\n| stats sum(inicio) as Iniciadas, sum(fin) as Completadas by Flujo\n| display Flujo, Iniciadas, Completadas"
+      }
+    },
+    {
+      "type": "log",
+      "x": 10,
+      "y": 21,
+      "width": 14,
+      "height": 6,
+      "properties": {
+        "region": "us-east-1",
+        "title": "Salud del producto · errores registrados",
+        "view": "table",
+        "query": "SOURCE '/aws/lambda/LunyTalesSK' | fields @message\n| filter @message like /ANALYTICS_EVENT/\n| parse @message /\"eventName\":\"(?<evento>[^\"]+)\"/\n| parse @message /\"catalogPhase\":\"(?<fase>[^\"]+)\"/\n| parse @message /\"catalogReason\":\"(?<causa>[^\"]+)\"/\n| parse @message /\"errorType\":\"(?<errorAudio>[^\"]+)\"/\n| parse @message /\"source\":\"(?<fuente>[^\"]+)\"/\n| filter evento in [\"catalog_unavailable\", \"playback_failed\"]\n| fields if(evento = \"catalog_unavailable\", \"Catálogo\", \"Reproducción\") as Tipo,\n         if(evento = \"catalog_unavailable\", coalesce(fase, \"Sin fase registrada\"), \"AudioPlayer\") as Fase,\n         if(evento = \"catalog_unavailable\", coalesce(causa, \"Sin causa registrada\"), coalesce(errorAudio, \"UNKNOWN\")) as Causa,\n         if(coalesce(fuente, \"\") = \"voice\", \"Voz\", if(coalesce(fuente, \"\") = \"widget\", \"Widget\", \"Sin clasificar\")) as Canal\n| stats count(*) as Eventos by Tipo, Fase, Causa, Canal\n| sort Eventos desc\n| display Tipo, Fase, Causa, Canal, Eventos"
+      }
+    }
+  ]
+}

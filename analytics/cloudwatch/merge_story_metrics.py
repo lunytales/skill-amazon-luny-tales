@@ -14,8 +14,9 @@ def read_json(path):
 
 def catalog_identity(catalogs):
     aliases = {}
-    titles = {}
+    stories = {}
     for path in catalogs:
+        active_stories = {}
         for record in read_json(path)["entradas"]:
             if record["tipo"] != "cuento":
                 continue
@@ -26,8 +27,10 @@ def catalog_identity(catalogs):
                 aliases[alias] = canonical
             active = record.get("activo")
             if active:
-                titles[canonical] = active["titulo"]
-    return aliases, titles
+                story = (active["titulo"], record.get("temporada", ""))
+                stories[canonical] = story
+                active_stories[canonical] = story
+    return aliases, stories, active_stories
 
 
 def merge_metrics(results, aliases):
@@ -52,13 +55,17 @@ def main():
     parser.add_argument("query", help="JSON de aws logs get-query-results")
     parser.add_argument("catalogs", nargs="+", help="Manifiestos del más antiguo al más reciente")
     args = parser.parse_args()
-    aliases, titles = catalog_identity(args.catalogs)
+    aliases, stories, active_stories = catalog_identity(args.catalogs)
     counts = merge_metrics(read_json(args.query), aliases)
+    for story_id in active_stories:
+        counts.setdefault(story_id, [0, 0])
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["Cuento ID", "Titulo", "Se inicio", "Se termino", "% que llego al final"])
+    writer.writerow(["Cuento ID", "Título", "Se inició", "Se terminó", "Finalización (%)", "Temporada", "Publicado"])
     for story_id, (started, completed) in sorted(counts.items()):
-        rate = f"{100 * completed / started:.2f}" if started else ""
-        writer.writerow([story_id, titles.get(story_id, ""), started, completed, rate])
+        rate = f"{100 * completed / started:.2f}" if started else "N/A"
+        title, season = stories.get(story_id, ("Título no disponible", ""))
+        published = "Sí" if story_id in active_stories else "No"
+        writer.writerow([story_id, title, started, completed, rate, season, published])
 
 
 if __name__ == "__main__":
