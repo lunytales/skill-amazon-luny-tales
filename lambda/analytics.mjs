@@ -26,6 +26,8 @@ const PLAYBACK_ERROR_TYPES = new Set([
 ]);
 const FLOW_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const FAILURE_SOURCES = new Set(["voice", "widget"]);
+const CATALOG_PHASES = new Set(["pointer", "manifest", "pinned"]);
+const CATALOG_REASONS = new Set(["deadline", "access_denied", "not_found", "invalid_catalog", "other"]);
 
 const toNumber = (value) => {
   if (value === null || value === undefined) return null;
@@ -113,6 +115,18 @@ const buildCheapPayload = (eventName, options = {}) => {
       revision,
       source: FAILURE_SOURCES.has(tokenData?.source) ? tokenData.source : null,
       errorType: PLAYBACK_ERROR_TYPES.has(errorType) ? errorType : "UNKNOWN"
+    });
+  }
+
+  if (eventName === "catalog_unavailable") {
+    const { catalogPhase, catalogReason } = options.metadata ?? {};
+    return cleanPayload({
+      schemaVersion: ANALYTICS_SCHEMA_VERSION,
+      eventName,
+      stage,
+      source: FAILURE_SOURCES.has(options.source) ? options.source : undefined,
+      catalogPhase: CATALOG_PHASES.has(catalogPhase) ? catalogPhase : undefined,
+      catalogReason: CATALOG_REASONS.has(catalogReason) ? catalogReason : undefined
     });
   }
 
