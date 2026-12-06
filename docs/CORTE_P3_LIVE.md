@@ -40,3 +40,19 @@ Desde un clon autorizado, seleccionar la etiqueta `p3-live-2026-12-02`. Con Node
 El ensayo desde un clon limpio reprodujo los nombres y bytes de los 3440 archivos del lector y los 3834 del indexador. Los cambios de este corte sobre el código aprobado son de documentación e IaC. Se repitieron solo las comprobaciones vinculadas al entorno Live, la privacidad, la continuidad y la recuperación.
 
 La validación de la identidad `lunytales-ops` mediante una sesión temporal real con MFA permanece como pendiente operativo no bloqueante. [Acceso operativo de AWS](OPERACION_AWS_P0_1.md)
+
+## Correctivo P3-001
+
+El **6 de diciembre de 2026 a las 16:50:58 UTC**, Lambda actualizó el código del lector Live con el paquete aprobado en Development para `f7d7e50`. La hora coincide con `LastModified` de Lambda y el evento CloudTrail `66a74098-26e6-4967-8bbb-a34f22dedc9c`. AWS devolvió `Successful` a las `16:51:02.175Z` y el primer evento de aceptación del lector actualizado llegó a las `16:51:03.043Z`. Usar la hora de actualización como corte en analytics y tratar los segundos hasta la confirmación como transición.
+
+| Referencia | Valor |
+| --- | --- |
+| Git | `p3-001-live-2026-12-06` |
+| Lector activo y referencia numerada | ARN publicado sin calificador y `LunyTalesSK:4`, en `us-east-1` |
+| SHA-256 del ZIP lector | `597025d8c32cf8edc4f0dcb28fa50f99eb118d0b11ef6ad3d8217c6f135a2133` |
+| Respaldo cifrado en Virginia | `backups/p3/2026-12-06-p3-001/reader.zip`, versión `bwoI0Z4OyLk17SS6c7Z365VPYfw4tExT`, en el bucket privado de recuperación |
+| Reversión inmediata | `LunyTalesSK:3`, SHA-256 `1e3df6cc4fa417232fe6e500ced0719e0bedf5c906b44ff00c6806ad8d8fa4e3` |
+
+De los 3.440 archivos de ambos ZIP, solo variaron `analytics.mjs`, `catalog.mjs` e `index.mjs`. Se verificaron los paquetes y se ensayaron el despliegue y la reversión con `DryRun`. La escritura aplicó una precondición por `RevisionId`. El lector conservó ARN, configuración, permisos, modo `cheap` y retención de siete días. SMAPI verificó el mismo manifiesto Alexa, incluido el widget, y los mismos tres modelos lingüísticos. El puntero y el manifiesto S3 conservaron sus versiones y la revisión `f91a66b9-64d3-4cac-ad4c-54a5f897d99e`.
+
+La aceptación confirmó el inicio de cuento en frío, voz y widget por SMAPI, continuidad de un cuento y música con tokens P2, y continuidad de un token P3 emitido antes del cambio hacia una canción y cierre silencioso. Los tres rangos firmados devolvieron `206` con MP3 decodificable y el acceso anónimo probado devolvió `403`. Entre `16:51:02.175Z` y `16:51:49.701Z` se verificaron tres elecciones y tres inicios, coherentes con las tres aperturas sintéticas, y cero `catalog_unavailable`, `playback_failed` o `analytics_emit_error` en esa ventana. Conservar esta ventana al comparar estadísticas. El costo incremental estimado fue inferior a USD 0,004. [Despliegue validado en Development](https://github.com/lunytales/skill-amazon-luny-tales/actions/runs/47671453917) · [Reversión de P3-001](RECUPERACION.md#reversión-del-correctivo-p3-001)

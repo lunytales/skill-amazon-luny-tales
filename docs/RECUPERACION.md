@@ -5,6 +5,7 @@ GitHub conserva código, infraestructura, calendario de referencia e historial. 
 ## Artefactos y acceso
 
 - Los ZIP exactos de P3 y el estado de su corte están en `backups/p3/2026-12-02/`. Usar los VersionId y hashes de [el corte de P3](CORTE_P3_LIVE.md#respaldos-y-referencias).
+- El ZIP vigente con P3-001 está en `backups/p3/2026-12-06-p3-001/reader.zip`. Su versión, hash y referencia numerada están en el [registro de P3-001](CORTE_P3_LIVE.md#correctivo-p3-001).
 - El paquete Alexa, los modelos, los visuales y los 12 MP3 aprobados están en el respaldo P2 bajo `backups/p2/2026-12-02/`. Los MP3 trasladados en P3 conservan los mismos bytes. El respaldo P2 también retiene el código, las configuraciones y los catálogos previos para auditoría o reconstrucción. [Versiones y hashes de P2](CORTE_P2_LIVE.md#cierre-de-protección-y-recuperación)
 - Usar credenciales temporales autorizadas para leer el objeto y su versión exacta. Descargar en un directorio privado en el equipo desde el que se opera y comprobar SHA-256.
 
@@ -19,6 +20,10 @@ aws s3api get-object --region us-east-1 --bucket luny-tales-recovery-08953498472
 2. En Virginia, ensayar `UpdateFunctionCode` con `DryRun` y la versión S3 exacta de `reader.zip`. Una identidad de lectura también puede bajar el ZIP verificado para que el rol de release lo aplique mediante `--zip-file`. Aplicar al mismo ARN, con el `RevisionId` vigente. Mantener el rol Live, `CATALOG_SCHEMA_MIN=2`, `LEGACY_CATALOG_REVISION`, el bucket privado y las regiones de la referencia.
 3. En Ohio, restaurar el ZIP indexador P3 mediante `infra/live/catalog.yml` y su parámetro `IndexerArtifactVersion`. El objeto exacto de despliegue reside en `releases/indexer.zip` del bucket Live. Si hace falta reconstruirlo, usar los mismos bytes del respaldo privado y verificar su hash antes de crear el conjunto de cambios.
 4. Contrastar hashes, logs y DLQ. Invocar en SMAPI la etapa Live para probar una sesión nueva y una continuación fijada a una revisión anterior. Verificar la firma por rango y la respuesta de cierre. Las versiones P2 numeradas sirven como referencia previa a la activación de P3. La recuperación posterior al corte usa paquetes P3 y conserva el formato del puntero.
+
+## Reversión del correctivo P3-001
+
+Para revertir únicamente P3-001, verificar el ZIP privado del lector original P3 contra `LunyTalesSK:3` y su hash del [corte original](CORTE_P3_LIVE.md#respaldos-y-referencias). Aplicar ese ZIP por su versión exacta al ARN publicado de `LunyTalesSK` en `us-east-1` con el `RevisionId` vigente. Mantener la configuración, el indexador y S3. Tras `Successful`, comprobar el hash restaurado, una sesión nueva y la continuidad de una sesión P3. Registrar la hora UTC en analytics.
 
 ## Reparación de calendario o catálogo
 

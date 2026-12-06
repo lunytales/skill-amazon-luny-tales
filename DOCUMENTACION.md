@@ -1,6 +1,6 @@
 # Documentación técnica de Cuentos Luna
 
-Estado efectivo desde el corte P3 del 2 de diciembre de 2026. El [registro de P3](docs/CORTE_P3_LIVE.md) conserva las evidencias. Los cortes anteriores se preservan en Git y en los respaldos privados.
+Estado efectivo desde P3. El lector Live vigente es `LunyTalesSK:4`, con el [correctivo P3-001](docs/CORTE_P3_LIVE.md#correctivo-p3-001) activado el **6 de diciembre de 2026 a las 16:50:58 UTC**. El [registro del corte original](docs/CORTE_P3_LIVE.md) y los respaldos privados conservan las evidencias del 2 de diciembre.
 
 ## Producción
 
@@ -34,6 +34,8 @@ El modelo usa `ElegirAudioIntent` con el slot `tipo` y el tipo `TIPO_AUDIO`. `cu
 El catálogo, los manifiestos y los MP3 de Live están en el bucket privado. El runtime solo puede leer el catálogo y las versiones de audio necesarias para firmar cada directiva. Development usa un bucket, una cola, un indexador y una Lambda de Alexa independientes. El bucket legado da acceso anónimo únicamente a imágenes JPEG y PNG en los prefijos de audio y del widget. [Política vigente](infra/live/legacy-visual-policy.json)
 
 Producción usa analytics en modo `cheap` y mantiene desactivado el registro del evento completo. Los eventos de inicio, finalización y fallos de reproducción permiten comprobar la revisión y etapa del flujo según el [resultado del corte](docs/CORTE_P3_LIVE.md). Un inicio de cuento registrado representa la directiva emitida. Los eventos de fin dependen de AudioPlayer.
+
+Usar `2026-12-06T16:50:58Z` como marca de cambio del lector en analytics. El registro del correctivo documenta el intervalo de propagación y las pruebas sintéticas del corte. Desde P3-001, `catalog_unavailable` puede incluir fase y causa sanitizadas. [Evidencia del corte P3-001](docs/CORTE_P3_LIVE.md#correctivo-p3-001)
 
 El dashboard de producto usa `q01` y `q02`. Las consultas `q03`, `q04` y `q05` son diagnósticos puntuales. La disponibilidad de `q05` en el repositorio describe su fuente y permite cargarla bajo demanda.
 
