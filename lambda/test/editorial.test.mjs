@@ -128,6 +128,71 @@ test("warm fallback cannot use a stale general classification after the pointer 
   await assert.rejects(reader(), /NO_RECOVERABLE_CATALOG/);
 });
 
+test("new P3 stories can load the only compatible revision after the first second", async (t) => {
+  let elapsed = 0;
+  const clocks = [];
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    const controller = new AbortController();
+    clocks.push({ controller, deadline: elapsed + ms });
+    return controller.signal;
+  });
+  const spend = (ms, signal) => {
+    elapsed += ms;
+    for (const { controller, deadline } of clocks) {
+      if (elapsed >= deadline) controller.abort(new DOMException("Deadline", "TimeoutError"));
+    }
+    signal.throwIfAborted();
+  };
+  const story = { ...sample("cuento", christmasKey, "1", "christmas"), temporada: "navidad" };
+  const song = sample("musica", "publicacion/musica/Cancion.mp3", "2", "song");
+  const calls = [];
+  let manifestLatency = 720;
+  const client = {
+    async send(command, { abortSignal }) {
+      const { Key, VersionId } = command.input;
+      calls.push([Key, VersionId]);
+      if (command instanceof ListObjectVersionsCommand) {
+        return { Versions: [{ Key: POINTER_KEY, VersionId: "current" }, { Key: POINTER_KEY, VersionId: "p2" }] };
+      }
+      if (Key === POINTER_KEY && VersionId === "p2") return s3Json({ schemaVersion: 1, revision: oldRev });
+      if (Key === POINTER_KEY) {
+        spend(650, abortSignal);
+        return s3Json(p3Pointer(newRev), { VersionId: "current" });
+      }
+      assert.equal(Key, `${REVISION_PREFIX}${newRev}.json`);
+      spend(manifestLatency, abortSignal);
+      return s3Json(p3(newRev, eligibility, [story, song]));
+    }
+  };
+  for (const request of [
+    { type: "IntentRequest", intent: { name: "PlayStoryIntent" } },
+    { type: "Alexa.Presentation.APL.UserEvent", arguments: [{ action: "launchIntent", intentName: "PlayStoryIntent" }] }
+  ]) {
+    calls.length = 0;
+    const reader = createCatalogReader({ bucket: "development-fixture", requireSeasonal: true, client });
+    const handler = createHandler({
+      getCatalog: reader, getAudioUrl: async ({ versionId }) => `https://example.org/${versionId}`,
+      now: () => new Date("2026-12-06T12:00Z")
+    });
+    const { response } = await handler({ request });
+    const started = response.directives?.[0].audioItem.stream;
+    assert.equal(started?.url, "https://example.org/christmas");
+    assert.equal(decodeToken(started.token).rev, newRev);
+    if (request.type === "Alexa.Presentation.APL.UserEvent") assert.equal(response.outputSpeech, undefined);
+    const next = await handler({ request: { type: "AudioPlayer.PlaybackNearlyFinished", token: started.token } });
+    const closing = next.response.directives[0].audioItem.stream;
+    assert.equal(closing.expectedPreviousToken, started.token);
+    assert.equal(closing.url, "https://example.org/song");
+    assert.equal((await handler({ request: { type: "AudioPlayer.PlaybackFinished", token: closing.token } })).response.outputSpeech, undefined);
+    assert.deepEqual(calls, [[POINTER_KEY, undefined], [`${REVISION_PREFIX}${newRev}.json`, undefined]]);
+  }
+  calls.length = 0;
+  manifestLatency = 1460;
+  const reader = createCatalogReader({ bucket: "development-fixture", requireSeasonal: true, client });
+  await assert.rejects(reader(), { catalogPhase: "manifest", catalogReason: "deadline" });
+  assert.deepEqual(calls, [[POINTER_KEY, undefined], [`${REVISION_PREFIX}${newRev}.json`, undefined]]);
+});
+
 test("a pinned P2 story continues its song after the move and the closed P3 date", async () => {
   const startStory = { request: { type: "IntentRequest", intent: { name: "PlayStoryIntent" } } };
   const story = sample("cuento", storyKey, "1", "original");

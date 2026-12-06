@@ -1,6 +1,6 @@
 import { createFlowId, createPlaybackId, emitAnalytics } from "./analytics.mjs";
 
-import { createCatalogReader, SHARED_BACKGROUND_IMAGE } from "./catalog.mjs";
+import { catalogFailureReason, createCatalogReader, SHARED_BACKGROUND_IMAGE } from "./catalog.mjs";
 import { playAudio, enqueueAudio, emptyResponse, stopAudio, audioMetadata } from "./audio-player.mjs";
 import { createSeed, seedFromToken, selectStory, sessionTracks, shuffledTracks } from "./selection.mjs";
 import { legacyNextTrack, legacyRemainingAfter } from "./legacy-playback.mjs";
@@ -68,17 +68,23 @@ export const createHandler = ({
     }
   };
 
-  const useCatalog = async (revision, mode) => {
+  const useCatalog = async (revision, mode, source) => {
     try {
       return await getCatalog(revision, mode);
-    } catch {
-      emit("catalog_unavailable");
+    } catch (error) {
+      emit("catalog_unavailable", {
+        source,
+        metadata: {
+          catalogPhase: revision ? "pinned" : error?.catalogPhase,
+          catalogReason: catalogFailureReason(error)
+        }
+      });
       return null;
     }
   };
 
   const start = async (mode, { silent = false, source = "voice", triggerIntent = null } = {}) => {
-    const view = await useCatalog(undefined, mode);
+    const view = await useCatalog(undefined, mode, source);
     if (!view) return emptyResponse();
 
     const seed = createSeed();
@@ -156,7 +162,7 @@ export const createHandler = ({
     if (legacyRevision && tokenData.v === undefined) {
       const next = legacyNextTrack(tokenData);
       if (!next) return emptyResponse();
-      const view = await useCatalog(legacyRevision);
+      const view = await useCatalog(legacyRevision, undefined, tokenData.source);
       const asset = view?.byId.get(next.trackId);
       if (asset?.kind !== "musica") return emptyResponse();
       const state = {
@@ -169,7 +175,7 @@ export const createHandler = ({
       return enqueueAudio(url, encodeToken(state), request.token, metadata(asset, state.step));
     }
 
-    const view = await useCatalog(tokenData.rev);
+    const view = await useCatalog(tokenData.rev, undefined, tokenData.source);
     if (!view) return emptyResponse();
     if (tokenData.v !== 2) {
       const previous = view.byId.get(tokenData.storyId ?? tokenData.trackId);
@@ -250,7 +256,7 @@ export const createHandler = ({
       emit("music_track_completed", { tokenData, status: "completed" });
 
       if (tokenData.v === 2) {
-        const view = await useCatalog(tokenData.rev);
+        const view = await useCatalog(tokenData.rev, undefined, tokenData.source);
         if (view && tokenData.trackIndex === view.music.length) {
           emit("music_flow_completed", { tokenData, status: "completed" });
         }

@@ -130,3 +130,26 @@ test("records failures with a new catalog id and keeps signatures out of telemet
     process.env.ANALYTICS_ENABLED = "false";
   }
 });
+
+test("a real catalog failure still closes silently and records only its diagnostic codes", async (t) => {
+  const lines = [];
+  t.mock.method(console, "log", (line) => lines.push(line));
+  const error = Object.assign(new Error("https://private.example/internal?X-Amz-Signature=private"), {
+    catalogPhase: "manifest", catalogReason: "deadline"
+  });
+  const handler = createHandler({
+    getCatalog: async () => { throw error; },
+    getAudioUrl: async () => assert.fail("Unavailable catalog cannot sign a URL")
+  });
+  process.env.ANALYTICS_ENABLED = "true";
+  try {
+    quiet(await response(intent("cuento"), handler));
+    const events = lines.map((line) => JSON.parse(line.slice("ANALYTICS_EVENT ".length)));
+    assert.deepEqual(events.map(({ eventName }) => eventName), ["choice_selected", "catalog_unavailable"]);
+    const { source, catalogPhase, catalogReason } = events[1];
+    assert.deepEqual([source, catalogPhase, catalogReason], ["voice", "manifest", "deadline"]);
+    assert.doesNotMatch(lines.join("\n"), /private|X-Amz/);
+  } finally {
+    process.env.ANALYTICS_ENABLED = "false";
+  }
+});

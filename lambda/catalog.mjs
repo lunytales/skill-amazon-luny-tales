@@ -3,8 +3,23 @@ import { compileCalendar, GENERAL } from "./calendar.mjs";
 import { POINTER_KEY, REVISION_PREFIX, REVISION_ID, verifyManifest, verifyPointer } from "./catalog-schema.mjs";
 
 const VISUAL_BASE = "https://luma-tales-audio.s3.us-east-2.amazonaws.com/visuals/audio";
+const CATALOG_READ_MS = 2100;
+const CURRENT_READ_MS = 1000;
+const RECOVERY_READ_MS = 1100;
 export const MUSIC_ART = `${VISUAL_BASE}/music.jpg`;
 export const SHARED_BACKGROUND_IMAGE = `${VISUAL_BASE}/bg.jpg`;
+
+export function catalogFailureReason(error, signal) {
+  if (error?.catalogReason) return error.catalogReason;
+  if (signal?.aborted || ["AbortError", "TimeoutError"].includes(error?.name)) return "deadline";
+  const status = error?.$metadata?.httpStatusCode;
+  if (status === 403 || error?.name === "AccessDenied") return "access_denied";
+  if (status === 404 || ["NoSuchKey", "NoSuchVersion"].includes(error?.name)) return "not_found";
+  if (error instanceof SyntaxError || /^(INVALID_|DUPLICATE_CATALOG_|CATALOG_POINTER_MISMATCH$|SEASONAL_CATALOG_REQUIRED$)/.test(error?.message ?? "")) {
+    return "invalid_catalog";
+  }
+  return "other";
+}
 
 export function catalogView(manifest) {
   const stories = [];
@@ -65,9 +80,9 @@ export function createCatalogReader({
     return view.schemaVersion === pointer.schemaVersion && view.elegibilidad === pointer.elegibilidad;
   }
 
-  async function recoverPublishedCatalog(failedVersion, currentPointer, forStory) {
+  async function recoverPublishedCatalog(failedVersion, currentPointer, forStory, abortSignal) {
     if (forStory && currentPointer?.schemaVersion !== 2) throw new Error("NO_RECOVERABLE_CATALOG");
-    const abortSignal = AbortSignal.timeout(1100);
+    abortSignal.throwIfAborted();
     const result = await client.send(
       new ListObjectVersionsCommand({ Bucket: bucket, Prefix: POINTER_KEY, MaxKeys: 6 }),
       { abortSignal }
@@ -94,20 +109,24 @@ export function createCatalogReader({
 
   return async (revision, mode = "story") => {
     if (!bucket) throw new Error("MISSING_CATALOG_BUCKET");
-    if (revision) return fromRevision(revision, AbortSignal.timeout(2100));
+    if (revision) return fromRevision(revision, AbortSignal.timeout(CATALOG_READ_MS));
 
-    const abortSignal = AbortSignal.timeout(1000);
     const forStory = mode !== "music";
+    const seasonalStory = forStory && requireSeasonal;
+    // The active seasonal revision often has no compatible predecessor after an editorial change.
+    const abortSignal = AbortSignal.timeout(seasonalStory ? CATALOG_READ_MS : CURRENT_READ_MS);
     const cached = confirmed;
     let attemptedVersion;
     let pointer;
+    let catalogPhase = "pointer";
     try {
       const result = await client.send(new GetObjectCommand({
         Bucket: bucket, Key: POINTER_KEY, ...(cached?.etag && { IfNoneMatch: cached.etag })
       }), { abortSignal });
       attemptedVersion = result.VersionId;
       pointer = verifyPointer(JSON.parse(await result.Body.transformToString()));
-      if (forStory && requireSeasonal && pointer.schemaVersion !== 2) throw new Error("SEASONAL_CATALOG_REQUIRED");
+      if (seasonalStory && pointer.schemaVersion !== 2) throw new Error("SEASONAL_CATALOG_REQUIRED");
+      catalogPhase = "manifest";
       const view = await fromRevision(pointer.revision, abortSignal);
       if (!matches(view, pointer)) throw new Error("CATALOG_POINTER_MISMATCH");
       confirmed = { view, etag: result.ETag };
@@ -116,7 +135,14 @@ export function createCatalogReader({
       if (cached && (!forStory || !requireSeasonal || cached.view.schemaVersion === 2)
         && (error.$metadata?.httpStatusCode === 304 || error.name === "NotModified")) return cached.view;
       if (cached && (!forStory || (pointer?.schemaVersion === 2 && matches(cached.view, pointer)))) return cached.view;
-      return recoverPublishedCatalog(attemptedVersion, pointer, forStory);
+      const catalogReason = catalogFailureReason(error, abortSignal);
+      const recoverySignal = AbortSignal.timeout(RECOVERY_READ_MS);
+      try {
+        return await recoverPublishedCatalog(attemptedVersion, pointer, forStory,
+          seasonalStory ? AbortSignal.any([abortSignal, recoverySignal]) : recoverySignal);
+      } catch {
+        throw Object.assign(new Error("NO_RECOVERABLE_CATALOG", { cause: error }), { catalogPhase, catalogReason });
+      }
     }
   };
 }
